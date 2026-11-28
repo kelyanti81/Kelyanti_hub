@@ -16,9 +16,9 @@ from psycopg.errors import UniqueViolation
 from psycopg_pool import ConnectionPool
 
 
-# --------------------------------------------------
+# ==================================================
 # CONFIGURATION
-# --------------------------------------------------
+# ==================================================
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
@@ -50,9 +50,9 @@ def connect_db():
     return db_pool.connection()
 
 
-# --------------------------------------------------
-# NAVIGATION
-# --------------------------------------------------
+# ==================================================
+# NAVIGATION ET AUTORISATIONS
+# ==================================================
 
 DEFAULT_NAV = [
     {"key": "dashboard", "label": "Accueil", "icon": "home", "visible": True},
@@ -64,10 +64,40 @@ DEFAULT_NAV = [
     {"key": "members", "label": "Gestion des membres", "icon": "users", "visible": True},
 ]
 
+AVAILABLE_TABS = {
+    "dashboard": "Accueil",
+    "minecraft": "Minecraft",
+    "files": "Mes fichiers",
+    "arduino": "Arduino",
+    "account": "Mon compte",
+    "settings": "Paramètres",
+}
 
-# --------------------------------------------------
-# DATABASE
-# --------------------------------------------------
+DEFAULT_PERMISSIONS = {
+    key: True for key in AVAILABLE_TABS
+}
+
+# Association entre les routes Flask et les onglets.
+ENDPOINT_TABS = {
+    "dashboard": "dashboard",
+    "minecraft": "minecraft",
+    "files": "files",
+    "arduino": "arduino",
+    "account": "account",
+    "settings": "settings",
+
+    "minecraft_status_api": "minecraft",
+    "minecraft_action_api": "minecraft",
+    "dell_status_api": "minecraft",
+
+    "update_profile": "settings",
+    "change_password": "account",
+}
+
+
+# ==================================================
+# BASE DE DONNÉES
+# ==================================================
 
 def init_db():
     with connect_db() as db:
@@ -83,13 +113,20 @@ def init_db():
             )
         """)
 
-        for sql in [
+        migrations = [
             "ALTER TABLE members ADD COLUMN IF NOT EXISTS grade TEXT NOT NULL DEFAULT 'member'",
             "ALTER TABLE members ADD COLUMN IF NOT EXISTS active BOOLEAN NOT NULL DEFAULT TRUE",
             "ALTER TABLE members ADD COLUMN IF NOT EXISTS display_name TEXT NOT NULL DEFAULT ''",
             "ALTER TABLE members ADD COLUMN IF NOT EXISTS theme_color TEXT NOT NULL DEFAULT '#8b5cf6'",
-            "ALTER TABLE members ADD COLUMN IF NOT EXISTS last_seen TIMESTAMPTZ"
-        ]:
+            "ALTER TABLE members ADD COLUMN IF NOT EXISTS last_seen TIMESTAMPTZ",
+            """
+            ALTER TABLE members
+            ADD COLUMN IF NOT EXISTS permissions JSONB
+            NOT NULL DEFAULT '{}'::jsonb
+            """
+        ]
+
+        for sql in migrations:
             db.execute(sql)
 
         db.execute("""
@@ -123,9 +160,9 @@ def init_db():
 init_db()
 
 
-# --------------------------------------------------
-# SETTINGS AND USERS
-# --------------------------------------------------
+# ==================================================
+# PARAMÈTRES ET UTILISATEURS
+# ==================================================
 
 def get_setting(key, default=""):
     with connect_db() as db:
@@ -133,6 +170,7 @@ def get_setting(key, default=""):
             "SELECT value FROM settings WHERE key=%s",
             (key,)
         ).fetchone()
+
     return row["value"] if row else default
 
 
@@ -152,6 +190,7 @@ def get_admin_settings():
             SELECT key,value FROM settings
             WHERE key IN ('admin_display_name','admin_theme_color')
         """).fetchall()
+
     return {r["key"]: r["value"] for r in rows}
 
 
@@ -163,6 +202,37 @@ def get_member(username):
         ).fetchone()
 
 
+def get_member_permissions(username):
+    with connect_db() as db:
+        row = db.execute("""
+            SELECT permissions FROM members
+            WHERE username=%s
+        """, (username,)).fetchone()
+
+    permissions = dict(DEFAULT_PERMISSIONS)
+
+    if not row:
+        return permissions
+
+    stored = row["permissions"] or {}
+
+    if isinstance(stored, str):
+        try:
+            stored = json.loads(stored)
+        except (ValueError, TypeError):
+            stored = {}
+
+    if isinstance(stored, dict):
+        for key in AVAILABLE_TABS:
+            if key in stored:
+                permissions[key] = bool(stored[key])
+
+    # L'accueil reste toujours accessible.
+    permissions["dashboard"] = True
+
+    return permissions
+
+
 def current_user():
     if getattr(g, "_current_user_loaded", False):
         return g._current_user
@@ -171,11 +241,13 @@ def current_user():
     g._current_user = None
 
     username = session.get("username")
+
     if not username:
         return None
 
     if session.get("role") == "admin":
         settings = get_admin_settings()
+
         g._current_user = {
             "username": ADMIN_USERNAME,
             "display_name": settings.get("admin_display_name", ADMIN_USERNAME),
@@ -183,9 +255,11 @@ def current_user():
             "theme_color": settings.get("admin_theme_color", DEFAULT_COLOR),
             "active": True
         }
+
         return g._current_user
 
     member = get_member(username)
+
     if not member or not member["active"]:
         session.clear()
         return None
@@ -199,7 +273,9 @@ def login_required(fn):
     def wrapper(*args, **kwargs):
         if not current_user():
             return redirect(url_for("login"))
+
         return fn(*args, **kwargs)
+
     return wrapper
 
 
@@ -208,13 +284,16 @@ def admin_required(fn):
     def wrapper(*args, **kwargs):
         if session.get("role") != "admin":
             abort(403)
+
         return fn(*args, **kwargs)
+
     return wrapper
 
 
 def csrf_token():
     if "_csrf_token" not in session:
         session["_csrf_token"] = secrets.token_hex(24)
+
     return session["_csrf_token"]
 
 
@@ -228,6 +307,7 @@ def protect_forms():
             request.form.get("csrf_token", "")
             or request.headers.get("X-CSRF-Token", "")
         )
+
         expected = session.get("_csrf_token", "")
 
         if (
@@ -238,6 +318,35 @@ def protect_forms():
             abort(400)
 
 
+# ==================================================
+# CONTRÔLE DES AUTORISATIONS
+# ==================================================
+
+@app.before_request
+def check_member_tab_permission():
+    if not session.get("username"):
+        return
+
+    # L'administrateur conserve tous les accès.
+    if session.get("role") == "admin":
+        return
+
+    endpoint = request.endpoint
+    tab = ENDPOINT_TABS.get(endpoint)
+
+    if not tab:
+        return
+
+    permissions = get_member_permissions(session["username"])
+
+    if not permissions.get(tab, False):
+        abort(403)
+
+
+# ==================================================
+# NAVIGATION
+# ==================================================
+
 def read_json_setting(key, default):
     try:
         return json.loads(get_setting(key, ""))
@@ -247,10 +356,12 @@ def read_json_setting(key, default):
 
 def navigation_items():
     raw = read_json_setting("navigation_config", DEFAULT_NAV)
+
     if not isinstance(raw, list):
         raw = DEFAULT_NAV
 
     result = []
+
     for default in DEFAULT_NAV:
         item = next(
             (
@@ -259,12 +370,16 @@ def navigation_items():
             ),
             {}
         )
+
         result.append({
             "key": default["key"],
-            "label": str(item.get("label", default["label"]))[:32] or default["label"],
+            "label": str(
+                item.get("label", default["label"])
+            )[:32] or default["label"],
             "icon": default["icon"],
             "visible": bool(item.get("visible", default["visible"]))
         })
+
     return result
 
 
@@ -273,25 +388,48 @@ def inject_globals():
     user = current_user()
     theme = read_json_setting("site_theme", {})
 
-    bg = theme.get("background", "#0c0b13") if isinstance(theme, dict) else "#0c0b13"
-    surface = theme.get("surface", "#151421") if isinstance(theme, dict) else "#151421"
+    bg = (
+        theme.get("background", "#0c0b13")
+        if isinstance(theme, dict)
+        else "#0c0b13"
+    )
+
+    surface = (
+        theme.get("surface", "#151421")
+        if isinstance(theme, dict)
+        else "#151421"
+    )
 
     if not re.fullmatch(r"#[0-9a-fA-F]{6}", str(bg)):
         bg = "#0c0b13"
+
     if not re.fullmatch(r"#[0-9a-fA-F]{6}", str(surface)):
         surface = "#151421"
 
     nav = [
-        x for x in navigation_items()
-        if x["visible"] and (
-            x["key"] != "members" or session.get("role") == "admin"
+        item for item in navigation_items()
+        if item["visible"]
+        and (
+            item["key"] != "members"
+            or session.get("role") == "admin"
         )
     ]
+
+    # Filtrage individuel des onglets pour les membres.
+    if user and session.get("role") != "admin":
+        permissions = get_member_permissions(session["username"])
+
+        nav = [
+            item for item in nav
+            if permissions.get(item["key"], False)
+        ]
 
     return {
         "current_user": user,
         "csrf_token": csrf_token,
-        "display_name": (user["display_name"] or user["username"]) if user else "",
+        "display_name": (
+            user["display_name"] or user["username"]
+        ) if user else "",
         "theme_color": user["theme_color"] if user else DEFAULT_COLOR,
         "is_admin": session.get("role") == "admin",
         "navigation_items": nav,
@@ -300,13 +438,15 @@ def inject_globals():
     }
 
 
-# --------------------------------------------------
-# LOGIN
-# --------------------------------------------------
+# ==================================================
+# CONNEXION
+# ==================================================
 
 @app.route("/")
 def index():
-    return redirect(url_for("dashboard" if current_user() else "login"))
+    return redirect(
+        url_for("dashboard" if current_user() else "login")
+    )
 
 
 @app.route("/login", methods=["GET", "POST"])
@@ -326,9 +466,11 @@ def login():
             session.clear()
             session["username"] = ADMIN_USERNAME
             session["role"] = "admin"
+
             return redirect(url_for("dashboard"))
 
         member = get_member(username)
+
         if (
             member
             and member["active"]
@@ -337,6 +479,7 @@ def login():
             session.clear()
             session["username"] = member["username"]
             session["role"] = member["grade"]
+
             return redirect(url_for("dashboard"))
 
         flash("Identifiant ou mot de passe incorrect.", "error")
@@ -351,9 +494,9 @@ def logout():
     return redirect(url_for("login"))
 
 
-# --------------------------------------------------
-# MAIN PAGES
-# --------------------------------------------------
+# ==================================================
+# PAGES PRINCIPALES
+# ==================================================
 
 @app.route("/dashboard")
 @login_required
@@ -398,9 +541,9 @@ def settings():
     return render_template("section.html", page="settings")
 
 
-# --------------------------------------------------
-# PROFILE
-# --------------------------------------------------
+# ==================================================
+# PROFIL
+# ==================================================
 
 @app.post("/settings/profile")
 @login_required
@@ -409,7 +552,10 @@ def update_profile():
     color = request.form.get("theme_color", DEFAULT_COLOR).strip()
 
     if not name or len(name) > 30:
-        flash("Le sous-pseudo doit contenir entre 1 et 30 caractères.", "error")
+        flash(
+            "Le sous-pseudo doit contenir entre 1 et 30 caractères.",
+            "error"
+        )
         return redirect(url_for("settings"))
 
     if not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
@@ -450,7 +596,10 @@ def change_password():
         return redirect(url_for("account"))
 
     if len(new) < 8:
-        flash("Le nouveau mot de passe doit contenir au moins 8 caractères.", "error")
+        flash(
+            "Le nouveau mot de passe doit contenir au moins 8 caractères.",
+            "error"
+        )
         return redirect(url_for("account"))
 
     with connect_db() as db:
@@ -464,9 +613,9 @@ def change_password():
     return redirect(url_for("account"))
 
 
-# --------------------------------------------------
-# MEMBER MANAGEMENT
-# --------------------------------------------------
+# ==================================================
+# GESTION DES MEMBRES
+# ==================================================
 
 @app.route("/members")
 @login_required
@@ -496,7 +645,10 @@ def create_member():
         return redirect(url_for("members"))
 
     if len(password) < 8:
-        flash("Le mot de passe doit contenir au moins 8 caractères.", "error")
+        flash(
+            "Le mot de passe doit contenir au moins 8 caractères.",
+            "error"
+        )
         return redirect(url_for("members"))
 
     if grade not in ("member", "moderator"):
@@ -516,6 +668,7 @@ def create_member():
                 username,
                 DEFAULT_COLOR
             ))
+
     except UniqueViolation:
         flash("Cet identifiant existe déjà.", "error")
         return redirect(url_for("members"))
@@ -542,16 +695,24 @@ def edit_member_profile(member_id):
         color = request.form.get("theme_color", "").strip()
 
         if not name or len(name) > 30:
-            flash("Le sous-pseudo doit contenir entre 1 et 30 caractères.", "error")
-            return redirect(url_for("edit_member_profile", member_id=member_id))
+            flash(
+                "Le sous-pseudo doit contenir entre 1 et 30 caractères.",
+                "error"
+            )
+            return redirect(
+                url_for("edit_member_profile", member_id=member_id)
+            )
 
         if not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
             flash("La couleur choisie est invalide.", "error")
-            return redirect(url_for("edit_member_profile", member_id=member_id))
+            return redirect(
+                url_for("edit_member_profile", member_id=member_id)
+            )
 
         with connect_db() as db:
             db.execute("""
-                UPDATE members SET display_name=%s,theme_color=%s
+                UPDATE members
+                SET display_name=%s,theme_color=%s
                 WHERE id=%s
             """, (name, color, member_id))
 
@@ -561,16 +722,91 @@ def edit_member_profile(member_id):
     return render_template("edit_member.html", member=member)
 
 
+# --------------------------------------------------
+# AUTORISATIONS INDIVIDUELLES DES ONGLETS
+# --------------------------------------------------
+
+@app.route(
+    "/members/<int:member_id>/permissions",
+    methods=["GET", "POST"],
+    endpoint="member_permissions"
+)
+@login_required
+@admin_required
+def member_permissions_page(member_id):
+    with connect_db() as db:
+        member = db.execute("""
+            SELECT id,username,display_name,permissions
+            FROM members
+            WHERE id=%s
+        """, (member_id,)).fetchone()
+
+    if not member:
+        abort(404)
+
+    permissions = dict(DEFAULT_PERMISSIONS)
+    stored = member["permissions"] or {}
+
+    if isinstance(stored, str):
+        try:
+            stored = json.loads(stored)
+        except (ValueError, TypeError):
+            stored = {}
+
+    if isinstance(stored, dict):
+        for key in AVAILABLE_TABS:
+            if key in stored:
+                permissions[key] = bool(stored[key])
+
+    permissions["dashboard"] = True
+
+    if request.method == "POST":
+        updated = {}
+
+        for key in AVAILABLE_TABS:
+            updated[key] = (
+                request.form.get(f"permission_{key}") == "on"
+            )
+
+        # L'accueil reste toujours disponible.
+        updated["dashboard"] = True
+
+        with connect_db() as db:
+            db.execute("""
+                UPDATE members
+                SET permissions=%s::jsonb
+                WHERE id=%s
+            """, (json.dumps(updated), member_id))
+
+        flash(
+            "Les autorisations de ce membre ont été enregistrées.",
+            "success"
+        )
+
+        return redirect(url_for("members"))
+
+    return render_template(
+        "member_permissions.html",
+        member=member,
+        permissions=permissions,
+        available_tabs=AVAILABLE_TABS
+    )
+
+
 @app.post("/members/<int:member_id>/grade")
 @login_required
 @admin_required
 def change_grade(member_id):
     grade = request.form.get("grade", "member")
+
     if grade not in ("member", "moderator"):
         abort(400)
 
     with connect_db() as db:
-        db.execute("UPDATE members SET grade=%s WHERE id=%s", (grade, member_id))
+        db.execute(
+            "UPDATE members SET grade=%s WHERE id=%s",
+            (grade, member_id)
+        )
 
     flash("Le grade a été modifié.", "success")
     return redirect(url_for("members"))
@@ -581,7 +817,12 @@ def change_grade(member_id):
 @admin_required
 def toggle_member(member_id):
     with connect_db() as db:
-        db.execute("UPDATE members SET active=NOT active WHERE id=%s", (member_id,))
+        db.execute("""
+            UPDATE members
+            SET active=NOT active
+            WHERE id=%s
+        """, (member_id,))
+
     flash("Le statut du membre a été modifié.", "success")
     return redirect(url_for("members"))
 
@@ -591,13 +832,19 @@ def toggle_member(member_id):
 @admin_required
 def reset_member_password(member_id):
     password = request.form.get("password", "")
+
     if len(password) < 8:
-        flash("Le mot de passe doit contenir au moins 8 caractères.", "error")
+        flash(
+            "Le mot de passe doit contenir au moins 8 caractères.",
+            "error"
+        )
         return redirect(url_for("members"))
 
     with connect_db() as db:
         db.execute("""
-            UPDATE members SET password_hash=%s WHERE id=%s
+            UPDATE members
+            SET password_hash=%s
+            WHERE id=%s
         """, (generate_password_hash(password), member_id))
 
     flash("Le mot de passe a été changé.", "success")
@@ -609,14 +856,18 @@ def reset_member_password(member_id):
 @admin_required
 def delete_member(member_id):
     with connect_db() as db:
-        db.execute("DELETE FROM members WHERE id=%s", (member_id,))
+        db.execute(
+            "DELETE FROM members WHERE id=%s",
+            (member_id,)
+        )
+
     flash("Le membre a été supprimé.", "success")
     return redirect(url_for("members"))
 
 
-# --------------------------------------------------
-# PRESENCE
-# --------------------------------------------------
+# ==================================================
+# PRÉSENCE DES MEMBRES
+# ==================================================
 
 @app.post("/api/presence")
 @login_required
@@ -624,13 +875,15 @@ def presence_heartbeat():
     if session.get("role") != "admin":
         with connect_db() as db:
             db.execute("""
-                UPDATE members SET last_seen=NOW()
+                UPDATE members
+                SET last_seen=NOW()
                 WHERE username=%s AND active=TRUE
                 AND (
                     last_seen IS NULL
                     OR last_seen < NOW() - INTERVAL '25 seconds'
                 )
             """, (session["username"],))
+
     return jsonify({"ok": True})
 
 
@@ -653,28 +906,44 @@ def admin_presence():
                 "username": r["username"],
                 "display_name": r["display_name"] or r["username"],
                 "grade": r["grade"],
-                "last_seen": r["last_seen"].isoformat() if r["last_seen"] else None
+                "last_seen": (
+                    r["last_seen"].isoformat()
+                    if r["last_seen"] else None
+                )
             }
             for r in rows
         ]
     })
 
 
-# --------------------------------------------------
-# DELL STATUS
-# --------------------------------------------------
+# ==================================================
+# ÉTAT DU SERVEUR DELL
+# ==================================================
 
 def get_dell_status():
     with connect_db() as db:
         row = db.execute("""
-            SELECT payload,updated_at FROM dell_status WHERE id=1
+            SELECT payload,updated_at
+            FROM dell_status
+            WHERE id=1
         """).fetchone()
 
     if not row:
-        return {"online": False, "minecraft": False, "data": {}}
+        return {
+            "online": False,
+            "minecraft": False,
+            "data": {}
+        }
 
-    age = (datetime.now(timezone.utc) - row["updated_at"]).total_seconds()
-    payload = row["payload"] if isinstance(row["payload"], dict) else {}
+    age = (
+        datetime.now(timezone.utc) - row["updated_at"]
+    ).total_seconds()
+
+    payload = (
+        row["payload"]
+        if isinstance(row["payload"], dict)
+        else {}
+    )
 
     return {
         "online": age <= DELL_ONLINE_SECONDS,
@@ -710,24 +979,39 @@ def dell_heartbeat():
         abort(503)
 
     token = request.headers.get("X-Dell-Token", "")
+
     if not token or not secrets.compare_digest(token, DELL_AGENT_TOKEN):
         abort(403)
 
     data = request.get_json(silent=True)
+
     if not isinstance(data, dict):
         abort(400)
 
     try:
         clean = {
             "hostname": str(data.get("hostname", "Dell"))[:80],
-            "cpu_percent": max(0, min(100, float(data.get("cpu_percent", 0)))),
-            "memory_percent": max(0, min(100, float(data.get("memory_percent", 0)))),
-            "memory_used_gb": max(0, min(100000, float(data.get("memory_used_gb", 0)))),
-            "memory_total_gb": max(0, min(100000, float(data.get("memory_total_gb", 0)))),
-            "uptime_seconds": max(0, min(10**10, int(data.get("uptime_seconds", 0)))),
+            "cpu_percent": max(
+                0, min(100, float(data.get("cpu_percent", 0)))
+            ),
+            "memory_percent": max(
+                0, min(100, float(data.get("memory_percent", 0)))
+            ),
+            "memory_used_gb": max(
+                0, min(100000, float(data.get("memory_used_gb", 0)))
+            ),
+            "memory_total_gb": max(
+                0, min(100000, float(data.get("memory_total_gb", 0)))
+            ),
+            "uptime_seconds": max(
+                0, min(10**10, int(data.get("uptime_seconds", 0)))
+            ),
             "minecraft_running": bool(data.get("minecraft_running")),
-            "minecraft_logs": str(data.get("minecraft_logs", ""))[-12000:]
+            "minecraft_logs": str(
+                data.get("minecraft_logs", "")
+            )[-12000:]
         }
+
     except (TypeError, ValueError):
         abort(400)
 
@@ -736,15 +1020,17 @@ def dell_heartbeat():
             INSERT INTO dell_status(id,payload,updated_at)
             VALUES(1,%s::jsonb,NOW())
             ON CONFLICT(id)
-            DO UPDATE SET payload=EXCLUDED.payload,updated_at=NOW()
+            DO UPDATE SET
+                payload=EXCLUDED.payload,
+                updated_at=NOW()
         """, (json.dumps(clean),))
 
     return jsonify({"ok": True})
 
 
-# --------------------------------------------------
-# MINECRAFT DASHBOARD API
-# --------------------------------------------------
+# ==================================================
+# API DU TABLEAU DE BORD MINECRAFT
+# ==================================================
 
 @app.get("/api/minecraft/status")
 @login_required
@@ -775,6 +1061,7 @@ def minecraft_status_api():
 @admin_required
 def minecraft_action_api():
     data = request.get_json(silent=True)
+
     if not isinstance(data, dict):
         abort(400)
 
@@ -782,7 +1069,10 @@ def minecraft_action_api():
     allowed = {"start", "stop", "restart", "command"}
 
     if action not in allowed:
-        return jsonify({"ok": False, "error": "Action non autorisée."}), 400
+        return jsonify({
+            "ok": False,
+            "error": "Action non autorisée."
+        }), 400
 
     payload = {}
 
@@ -795,7 +1085,10 @@ def minecraft_action_api():
             or "\n" in command
             or "\r" in command
         ):
-            return jsonify({"ok": False, "error": "Commande invalide."}), 400
+            return jsonify({
+                "ok": False,
+                "error": "Commande invalide."
+            }), 400
 
         payload["command"] = command
 
@@ -809,9 +1102,16 @@ def minecraft_action_api():
     return jsonify({
         "ok": True,
         "command_id": row["id"],
-        "message": "Commande ajoutée à la file. Elle sera exécutée lorsque le Dell sera connecté."
+        "message": (
+            "Commande ajoutée à la file. "
+            "Elle sera exécutée lorsque le Dell sera connecté."
+        )
     })
 
+
+# ==================================================
+# COMMANDES POUR L'AGENT DELL
+# ==================================================
 
 @app.get("/api/dell/commands")
 def dell_get_commands():
@@ -819,6 +1119,7 @@ def dell_get_commands():
         abort(503)
 
     token = request.headers.get("X-Dell-Token", "")
+
     if not token or not secrets.compare_digest(token, DELL_AGENT_TOKEN):
         abort(403)
 
@@ -863,10 +1164,12 @@ def dell_command_result():
         abort(503)
 
     token = request.headers.get("X-Dell-Token", "")
+
     if not token or not secrets.compare_digest(token, DELL_AGENT_TOKEN):
         abort(403)
 
     data = request.get_json(silent=True)
+
     if not isinstance(data, dict):
         abort(400)
 
@@ -883,26 +1186,45 @@ def dell_command_result():
             UPDATE dell_commands
             SET status=%s,result=%s,updated_at=NOW()
             WHERE id=%s AND status='running'
-        """, ("done" if success else "failed", result, command_id))
+        """, (
+            "done" if success else "failed",
+            result,
+            command_id
+        ))
 
     return jsonify({"ok": True})
 
 
-# --------------------------------------------------
-# SITE CUSTOMIZATION
-# --------------------------------------------------
+# ==================================================
+# PERSONNALISATION DU SITE
+# ==================================================
 
 @app.route("/admin/settings", methods=["GET", "POST"])
 @login_required
 @admin_required
 def admin_settings():
-    if request.method == "POST" and request.form.get("reset_customization") == "1":
-        set_setting("navigation_config", json.dumps(DEFAULT_NAV, ensure_ascii=False))
-        set_setting("site_theme", json.dumps({
-            "background": "#0c0b13",
-            "surface": "#151421"
-        }))
-        flash("La personnalisation a été réinitialisée. Les comptes sont conservés.", "success")
+    if (
+        request.method == "POST"
+        and request.form.get("reset_customization") == "1"
+    ):
+        set_setting(
+            "navigation_config",
+            json.dumps(DEFAULT_NAV, ensure_ascii=False)
+        )
+
+        set_setting(
+            "site_theme",
+            json.dumps({
+                "background": "#0c0b13",
+                "surface": "#151421"
+            })
+        )
+
+        flash(
+            "La personnalisation a été réinitialisée. Les comptes sont conservés.",
+            "success"
+        )
+
         return redirect(url_for("admin_settings"))
 
     if request.method == "POST":
@@ -911,11 +1233,18 @@ def admin_settings():
 
         for item in DEFAULT_NAV:
             key = item["key"]
+
             labels[key] = (
-                request.form.get(f"label_{key}", item["label"]).strip()[:32]
+                request.form.get(
+                    f"label_{key}",
+                    item["label"]
+                ).strip()[:32]
                 or item["label"]
             )
-            visibility[key] = request.form.get(f"visible_{key}") == "on"
+
+            visibility[key] = (
+                request.form.get(f"visible_{key}") == "on"
+            )
 
         visibility["dashboard"] = True
         visibility["settings"] = True
@@ -940,16 +1269,31 @@ def admin_settings():
             flash("Une couleur du thème est invalide.", "error")
             return redirect(url_for("admin_settings"))
 
-        set_setting("navigation_config", json.dumps(nav, ensure_ascii=False))
-        set_setting("site_theme", json.dumps({
-            "background": bg,
-            "surface": surface
-        }))
+        set_setting(
+            "navigation_config",
+            json.dumps(nav, ensure_ascii=False)
+        )
 
-        flash("La personnalisation du site a été enregistrée.", "success")
+        set_setting(
+            "site_theme",
+            json.dumps({
+                "background": bg,
+                "surface": surface
+            })
+        )
+
+        flash(
+            "La personnalisation du site a été enregistrée.",
+            "success"
+        )
+
         return redirect(url_for("admin_settings"))
 
-    nav = {x["key"]: x for x in navigation_items()}
+    nav = {
+        x["key"]: x
+        for x in navigation_items()
+    }
+
     theme = read_json_setting("site_theme", {
         "background": "#0c0b13",
         "surface": "#151421"
@@ -962,9 +1306,9 @@ def admin_settings():
     )
 
 
-# --------------------------------------------------
-# SERVICE WORKER AND ERRORS
-# --------------------------------------------------
+# ==================================================
+# SERVICE WORKER ET ERREURS
+# ==================================================
 
 @app.route("/service-worker.js")
 def service_worker():
@@ -994,5 +1338,8 @@ def bad_request(error):
     return render_template(
         "error.html",
         code=400,
-        message="La requête n'a pas pu être vérifiée. Recharge la page et réessaie."
+        message=(
+            "La requête n'a pas pu être vérifiée. "
+            "Recharge la page et réessaie."
+        )
     ), 400

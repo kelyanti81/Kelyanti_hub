@@ -374,7 +374,7 @@ def minecraft():
     )
 
 
-@app.route("/files")
+@app.route("/files", endpoint="files")
 @login_required
 def files_page():
     return render_template("files.html")

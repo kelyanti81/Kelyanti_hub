@@ -486,6 +486,45 @@ def create_member():
     return redirect(url_for("members"))
 
 
+@app.route("/members/<int:member_id>/edit", methods=["GET", "POST"])
+@login_required
+@admin_required
+def edit_member_profile(member_id):
+    with connect_db() as db:
+        member = db.execute("""
+            SELECT id, username, grade, active, display_name, theme_color
+            FROM members
+            WHERE id=%s
+        """, (member_id,)).fetchone()
+
+    if not member:
+        abort(404)
+
+    if request.method == "POST":
+        display_name = request.form.get("display_name", "").strip()
+        theme_color = request.form.get("theme_color", "").strip()
+
+        if not display_name or len(display_name) > 30:
+            flash("Le sous-pseudo doit contenir entre 1 et 30 caractères.", "error")
+            return redirect(url_for("edit_member_profile", member_id=member_id))
+
+        if not re.fullmatch(r"#[0-9a-fA-F]{6}", theme_color):
+            flash("La couleur choisie est invalide.", "error")
+            return redirect(url_for("edit_member_profile", member_id=member_id))
+
+        with connect_db() as db:
+            db.execute("""
+                UPDATE members
+                SET display_name=%s, theme_color=%s
+                WHERE id=%s
+            """, (display_name, theme_color, member_id))
+
+        flash("Le profil du membre a été modifié.", "success")
+        return redirect(url_for("members"))
+
+    return render_template("edit_member.html", member=member)
+
+
 @app.post("/members/<int:member_id>/grade")
 @login_required
 @admin_required

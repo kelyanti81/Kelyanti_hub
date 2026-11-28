@@ -1,6 +1,5 @@
 
 from datetime import timedelta
-from flask import session
 
 
 def register_device_sessions(app):
@@ -13,6 +12,9 @@ def register_device_sessions(app):
 
     @app.after_request
     def remember_device(response):
+        from flask import session
+
         if session.get("username"):
             session.permanent = True
+
         return response

@@ -1,4 +1,4 @@
-*
+
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -14,7 +14,8 @@
     <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
     <link rel="icon" href="{{ url_for('static', filename='icon.svg') }}">
     <link rel="apple-touch-icon" href="{{ url_for('static', filename='apple-touch-icon.png') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='6') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='7') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='profile.css', v='1') }}">
     <script defer src="{{ url_for('static', filename='app.js') }}"></script>
 </head>
 
@@ -29,13 +30,13 @@
             <span>Kelyanti <b>Hub</b></span>
         </a>
 
-        <a class="user-card profile-user-card"
-           href="{{ url_for('profile_photos.manage_profile_photo') }}">
-            {% if profile_photo_url %}
-                <img class="avatar profile-image" src="{{ profile_photo_url }}" alt="">
-            {% else %}
-                <div class="avatar">{{ display_name[:1]|upper }}</div>
-            {% endif %}
+        <a class="user-card profile-user-card" href="{{ url_for('settings') }}">
+            <span class="avatar profile-avatar">
+                <img src="{{ url_for('profile_photos.my_photo') }}"
+                     alt="Photo de profil"
+                     onerror="this.style.display='none'">
+                <span>{{ display_name[:1]|upper }}</span>
+            </span>
             <div class="user-details">
                 <strong>{{ display_name }}</strong>
                 <small>
@@ -43,7 +44,7 @@
                     {% elif current_user.grade == 'moderator' %}Modérateur
                     {% else %}Membre{% endif %}
                 </small>
-                <small>Modifier ma photo</small>
+                <small>Modifier mon profil</small>
             </div>
         </a>
 
@@ -139,15 +140,16 @@
 <script>
 document.addEventListener("DOMContentLoaded", function () {
     const button = document.getElementById("back-to-top");
-    if (!button) return;
 
-    window.addEventListener("scroll", function () {
-        button.classList.toggle("visible", window.scrollY > 300);
-    });
+    if (button) {
+        window.addEventListener("scroll", function () {
+            button.classList.toggle("visible", window.scrollY > 300);
+        });
 
-    button.addEventListener("click", function () {
-        window.scrollTo({ top: 0, behavior: "smooth" });
-    });
+        button.addEventListener("click", function () {
+            window.scrollTo({ top: 0, behavior: "smooth" });
+        });
+    }
 });
 </script>
 

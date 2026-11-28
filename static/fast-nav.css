@@ -2,6 +2,7 @@
 .mobile-navigation {
     transform: translateZ(0);
     -webkit-transform: translateZ(0);
+
     -webkit-backdrop-filter: blur(18px);
     backdrop-filter: blur(18px);
 }
@@ -11,6 +12,7 @@
         transform 100ms ease-out,
         background-color 100ms ease-out,
         color 100ms ease-out;
+
     -webkit-tap-highlight-color: transparent;
     touch-action: manipulation;
 }

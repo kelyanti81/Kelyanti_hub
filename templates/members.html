@@ -57,7 +57,12 @@
         <div class="member-info">
             <div class="member-avatar"
                  style="--member-color:{{ member.theme_color }}">
-                {{ (member.display_name or member.username)[:1]|upper }}
+                <img
+                    class="member-avatar-photo"
+                    src="{{ url_for('profile_photos.member_photo', member_id=member.id) }}"
+                    alt="Photo de {{ member.username }}"
+                    onerror="this.style.display='none'">
+                <span>{{ (member.display_name or member.username)[:1]|upper }}</span>
             </div>
 
             <div class="member-text">

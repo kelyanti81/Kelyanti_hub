@@ -4,6 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+
     <meta name="theme-color" content="{{ site_background }}">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -14,9 +15,13 @@
     <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
     <link rel="icon" href="{{ url_for('static', filename='icon.svg') }}">
     <link rel="apple-touch-icon" href="{{ url_for('static', filename='apple-touch-icon.png') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='7') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='profile.css', v='1') }}">
-    <script defer src="{{ url_for('static', filename='app.js') }}"></script>
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='8') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='profile.css', v='2') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='fast-nav.css', v='1') }}">
+
+    <script defer src="{{ url_for('static', filename='app.js', v='2') }}"></script>
+    <script defer src="{{ url_for('static', filename='fast-nav.js', v='1') }}"></script>
 </head>
 
 <body style="--user-accent: {{ theme_color }}; --background: {{ site_background }}; --surface: {{ site_surface }}">
@@ -25,6 +30,7 @@
 <div class="app-layout">
 
     <aside class="sidebar">
+
         <a class="brand" href="{{ url_for('dashboard') }}">
             <span class="brand-icon">K</span>
             <span>Kelyanti <b>Hub</b></span>
@@ -32,26 +38,38 @@
 
         <a class="user-card profile-user-card" href="{{ url_for('settings') }}">
             <span class="avatar profile-avatar">
-                <img src="{{ url_for('profile_photos.my_photo') }}"
-                     alt="Photo de profil"
-                     onerror="this.style.display='none'">
+                <img
+                    src="{{ url_for('profile_photos.my_photo') }}"
+                    alt="Photo de profil"
+                    onerror="this.style.display='none'"
+                >
                 <span>{{ display_name[:1]|upper }}</span>
             </span>
+
             <div class="user-details">
                 <strong>{{ display_name }}</strong>
+
                 <small>
-                    {% if is_admin %}Administrateur
-                    {% elif current_user.grade == 'moderator' %}Modérateur
-                    {% else %}Membre{% endif %}
+                    {% if is_admin %}
+                        Administrateur
+                    {% elif current_user.grade == 'moderator' %}
+                        Modérateur
+                    {% else %}
+                        Membre
+                    {% endif %}
                 </small>
+
                 <small>Modifier mon profil</small>
             </div>
         </a>
 
         <nav class="side-links" aria-label="Navigation principale">
+
             {% for item in navigation_items %}
-            <a href="{{ url_for(item.key) }}"
-               class="{% if request.endpoint == item.key %}active{% endif %}">
+            <a
+                href="{{ url_for(item.key) }}"
+                class="{% if request.endpoint == item.key %}active{% endif %}"
+            >
                 <span class="nav-symbol">
                     {% if item.key == 'dashboard' %}⌂
                     {% elif item.key == 'minecraft' %}▦
@@ -61,25 +79,31 @@
                     {% elif item.key == 'settings' %}⚙
                     {% else %}◎{% endif %}
                 </span>
+
                 <span>{{ item.label }}</span>
             </a>
             {% endfor %}
+
         </nav>
 
         <form action="{{ url_for('logout') }}" method="POST" class="logout-form">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
             <button type="submit" class="logout-button">
                 <span>↪</span> Déconnexion
             </button>
         </form>
+
     </aside>
 
     <main class="main-content">
+
         <header class="topbar">
             <div>
                 <span class="topbar-label">KELYANTI HUB</span>
                 <strong>{{ display_name }}</strong>
             </div>
+
             <span class="topbar-badge">
                 {% if is_admin %}ADMIN{% else %}MEMBRE{% endif %}
             </span>
@@ -96,12 +120,16 @@
         {% endwith %}
 
         {% block content %}{% endblock %}
+
     </main>
 
     <nav class="mobile-navigation" aria-label="Navigation mobile">
+
         {% for item in navigation_items %}
-        <a href="{{ url_for(item.key) }}"
-           class="{% if request.endpoint == item.key %}active{% endif %}">
+        <a
+            href="{{ url_for(item.key) }}"
+            class="{% if request.endpoint == item.key %}active{% endif %}"
+        >
             <span class="nav-symbol">
                 {% if item.key == 'dashboard' %}⌂
                 {% elif item.key == 'minecraft' %}▦
@@ -111,13 +139,19 @@
                 {% elif item.key == 'settings' %}⚙
                 {% else %}◎{% endif %}
             </span>
+
             <span>{{ item.label }}</span>
         </a>
         {% endfor %}
+
     </nav>
 
-    <button class="back-to-top" id="back-to-top"
-            type="button" aria-label="Revenir en haut">↑</button>
+    <button
+        class="back-to-top"
+        id="back-to-top"
+        type="button"
+        aria-label="Revenir en haut"
+    >↑</button>
 
 </div>
 
@@ -144,10 +178,13 @@ document.addEventListener("DOMContentLoaded", function () {
     if (button) {
         window.addEventListener("scroll", function () {
             button.classList.toggle("visible", window.scrollY > 300);
-        });
+        }, { passive: true });
 
         button.addEventListener("click", function () {
-            window.scrollTo({ top: 0, behavior: "smooth" });
+            window.scrollTo({
+                top: 0,
+                behavior: "smooth"
+            });
         });
     }
 });

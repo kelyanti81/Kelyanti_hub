@@ -1,0 +1,55 @@
+
+{% extends "base.html" %}
+
+{% block title %}Autorisations - Kelyanti Hub{% endblock %}
+
+{% block content %}
+<section class="page-heading">
+    <span class="eyebrow">ADMINISTRATION</span>
+    <h1>Autorisations des onglets</h1>
+    <p>
+        Choisis les pages auxquelles
+        <strong>{{ member.display_name or member.username }}</strong>
+        peut accéder.
+    </p>
+</section>
+
+<div class="panel">
+    <form method="POST" class="form-stack">
+        <input type="hidden"
+               name="csrf_token"
+               value="{{ csrf_token() }}">
+
+        <h2>Accès aux différentes pages</h2>
+
+        {% for key, label in available_tabs.items() %}
+        <label class="permission-option"
+               style="display:flex;align-items:center;gap:12px;padding:12px 0;">
+            <input
+                type="checkbox"
+                name="permission_{{ key }}"
+                {% if permissions[key] %}checked{% endif %}
+                {% if key == 'dashboard' %}disabled{% endif %}
+            >
+
+            <span>
+                <strong>{{ label }}</strong>
+                {% if key == 'dashboard' %}
+                <small style="display:block;opacity:.7">
+                    Toujours accessible
+                </small>
+                {% endif %}
+            </span>
+        </label>
+        {% endfor %}
+
+        <button class="btn-primary" type="submit">
+            Enregistrer les autorisations
+        </button>
+
+        <a class="btn-secondary" href="{{ url_for('members') }}">
+            Retour à la gestion des membres
+        </a>
+    </form>
+</div>
+{% endblock %}

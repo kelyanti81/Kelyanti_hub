@@ -1,0 +1,60 @@
+
+{% extends "base.html" %}
+
+{% block title %}Ma photo de profil - Kelyanti Hub{% endblock %}
+
+{% block content %}
+<section class="page-heading">
+    <span class="eyebrow">PERSONNALISATION</span>
+    <h1>Ma photo de profil</h1>
+    <p>Choisis une image pour personnaliser ton compte.</p>
+</section>
+
+<div class="panel photo-panel">
+    <div class="photo-preview">
+        {% if profile_photo_url %}
+            <img src="{{ profile_photo_url }}" alt="Photo de profil">
+        {% else %}
+            <div class="photo-placeholder">
+                {{ display_name[:1]|upper }}
+            </div>
+        {% endif %}
+    </div>
+
+    <form method="POST"
+          enctype="multipart/form-data"
+          class="form-stack">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <label for="profile-photo">Choisir une photo</label>
+        <input
+            id="profile-photo"
+            type="file"
+            name="photo"
+            accept="image/jpeg,image/png,image/webp"
+            required
+        >
+
+        <p class="field-help">
+            JPG, PNG ou WEBP. Taille maximale : 3 Mo.
+        </p>
+
+        <button class="btn-primary" type="submit">
+            Enregistrer ma photo
+        </button>
+    </form>
+
+    <form method="POST"
+          data-confirm="Supprimer ta photo de profil ?">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="remove_photo" value="1">
+        <button class="btn-danger" type="submit">
+            Supprimer ma photo
+        </button>
+    </form>
+
+    <a class="btn-secondary" href="{{ url_for('account') }}">
+        Retour à mon compte
+    </a>
+</div>
+{% endblock %}

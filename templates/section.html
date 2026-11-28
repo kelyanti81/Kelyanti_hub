@@ -30,7 +30,6 @@
                  class="big-status {% if dell_status.online %}good{% else %}bad{% endif %}">
                 {% if dell_status.online %}En ligne{% else %}Hors ligne{% endif %}
             </div>
-
             <p id="dell-details">
                 {% if dell_status.online %}
                     {{ dell_status.data.hostname }}
@@ -103,11 +102,7 @@
 
         {% if navigation_items|selectattr('key','equalto','minecraft')|list %}
         <a class="dashboard-card minecraft-card" href="{{ url_for('minecraft') }}">
-            <div class="card-icon">
-                <svg viewBox="0 0 24 24">
-                    <path d="M4 4h16v16H4zM4 9h16M9 4v5m6-5v5M9 20v-6h6v6"/>
-                </svg>
-            </div>
+            <div class="card-icon">▦</div>
             <h2>Minecraft</h2>
             <p>Surveille ton serveur Dell et retrouve ton espace Minecraft.</p>
             <span class="card-link">Ouvrir l'espace →</span>
@@ -116,11 +111,7 @@
 
         {% if navigation_items|selectattr('key','equalto','arduino')|list %}
         <a class="dashboard-card arduino-card" href="{{ url_for('arduino') }}">
-            <div class="card-icon">
-                <svg viewBox="0 0 24 24">
-                    <path d="M8 8a4 4 0 1 0 0 8h8a4 4 0 1 0 0-8zM2 12h4m12 0h4M12 5v3m0 8v3"/>
-                </svg>
-            </div>
+            <div class="card-icon">⌘</div>
             <h2>Arduino</h2>
             <p>Retrouve tes projets et tes outils Arduino.</p>
             <span class="card-link">Ouvrir l'espace →</span>
@@ -129,12 +120,7 @@
 
         {% if navigation_items|selectattr('key','equalto','account')|list %}
         <a class="dashboard-card account-card" href="{{ url_for('account') }}">
-            <div class="card-icon">
-                <svg viewBox="0 0 24 24">
-                    <circle cx="12" cy="8" r="4"/>
-                    <path d="M4 21a8 8 0 0 1 16 0"/>
-                </svg>
-            </div>
+            <div class="card-icon">◉</div>
             <h2>Mon compte</h2>
             <p>Consulte tes informations personnelles et ton profil.</p>
             <span class="card-link">Voir mon compte →</span>
@@ -143,12 +129,7 @@
 
         {% if navigation_items|selectattr('key','equalto','settings')|list %}
         <a class="dashboard-card settings-card" href="{{ url_for('settings') }}">
-            <div class="card-icon">
-                <svg viewBox="0 0 24 24">
-                    <circle cx="12" cy="12" r="3"/>
-                    <path d="M19 13.5a7 7 0 0 0 0-3l2-1.5-2-3.5-2.3 1a7 7 0 0 0-2.5-1.4L14 3h-4l-.3 2.1a7 7 0 0 0-2.5 1.4l-2.3-1-2 3.5 2 1.5a7 7 0 0 0 0 3l-2 1.5 2 3.5 2.3-1a7 7 0 0 0 2.5 1.4L10 21h4l.3-2.1a7 7 0 0 0 2.5-1.4l2.3 1 2-3.5z"/>
-                </svg>
-            </div>
+            <div class="card-icon">⚙</div>
             <h2>Paramètres</h2>
             <p>Personnalise ton profil et tes préférences.</p>
             <span class="card-link">Ouvrir les paramètres →</span>
@@ -225,7 +206,12 @@
 
 <div class="panel">
     <div class="account-profile">
-        <div class="account-avatar">{{ display_name[:1]|upper }}</div>
+        <div class="account-avatar profile-avatar-large">
+            <img src="{{ url_for('profile_photos.my_photo') }}"
+                 alt="Photo de profil"
+                 onerror="this.style.display='none'">
+            <span>{{ display_name[:1]|upper }}</span>
+        </div>
         <div>
             <h2>{{ display_name }}</h2>
             <p>
@@ -280,6 +266,52 @@
 </section>
 
 <div class="panel">
+    <h2>Ma photo de profil</h2>
+
+    <div class="profile-photo-panel">
+        <img
+            class="profile-photo-preview"
+            src="{{ url_for('profile_photos.my_photo') }}"
+            alt="Aperçu de la photo de profil"
+            onerror="this.style.display='none'">
+
+        <div class="profile-photo-actions">
+            <form method="POST"
+                  action="{{ url_for('profile_photos.upload_photo') }}"
+                  enctype="multipart/form-data"
+                  class="form-stack">
+
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                <label for="profile-photo-input">Choisir une photo</label>
+                <input
+                    id="profile-photo-input"
+                    type="file"
+                    name="photo"
+                    accept="image/jpeg,image/png,image/webp"
+                    required>
+
+                <button class="btn-primary" type="submit">
+                    Enregistrer ma photo
+                </button>
+            </form>
+
+            <form method="POST"
+                  action="{{ url_for('profile_photos.delete_photo') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="btn-danger" type="submit">
+                    Supprimer ma photo
+                </button>
+            </form>
+
+            <small class="profile-photo-note">
+                JPG, PNG ou WEBP. Taille maximale : 3 Mo.
+            </small>
+        </div>
+    </div>
+</div>
+
+<div class="panel">
     <h2>Mon profil</h2>
 
     <form method="POST" action="{{ url_for('update_profile') }}" class="form-stack">
@@ -308,12 +340,7 @@
 
     <div class="settings-shortcuts">
         <a class="settings-shortcut" href="{{ url_for('admin_settings') }}">
-            <span class="settings-shortcut-icon">
-                <svg viewBox="0 0 24 24">
-                    <circle cx="12" cy="12" r="4"/>
-                    <path d="M12 2v2m0 16v2M2 12h2m16 0h2"/>
-                </svg>
-            </span>
+            <span class="settings-shortcut-icon">⚙</span>
             <span>
                 <strong>Personnalisation du site</strong>
                 <small>Modifier les onglets, leur affichage et le thème général.</small>
@@ -322,12 +349,7 @@
         </a>
 
         <a class="settings-shortcut" href="{{ url_for('members') }}">
-            <span class="settings-shortcut-icon">
-                <svg viewBox="0 0 24 24">
-                    <circle cx="9" cy="8" r="3"/>
-                    <path d="M3 20a6 6 0 0 1 12 0m1-11a3 3 0 0 1 0 6m1 2a5 5 0 0 1 4 3"/>
-                </svg>
-            </span>
+            <span class="settings-shortcut-icon">◎</span>
             <span>
                 <strong>Gestion des membres</strong>
                 <small>Créer des comptes, gérer les grades et voir les membres en ligne.</small>

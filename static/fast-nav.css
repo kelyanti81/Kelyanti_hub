@@ -1,0 +1,32 @@
+
+.mobile-navigation {
+    transform: translateZ(0);
+    -webkit-transform: translateZ(0);
+    -webkit-backdrop-filter: blur(18px);
+    backdrop-filter: blur(18px);
+}
+
+.mobile-navigation a {
+    transition:
+        transform 100ms ease-out,
+        background-color 100ms ease-out,
+        color 100ms ease-out;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+}
+
+.mobile-navigation a:active,
+.mobile-navigation a.tap-active {
+    transform: scale(0.94);
+}
+
+.mobile-navigation a.active {
+    transition-duration: 80ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .mobile-navigation,
+    .mobile-navigation a {
+        transition: none !important;
+    }
+}

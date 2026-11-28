@@ -1,8 +1,8 @@
 
-const CACHE_NAME = "kelyanti-hub-v4";
+const CACHE_NAME = "kelyanti-hub-v5";
 
 const STATIC_FILES = [
-    "/static/style.css",
+    "/static/style.css?v=5",
     "/static/app.js",
     "/static/manifest.json",
     "/static/icon.svg"

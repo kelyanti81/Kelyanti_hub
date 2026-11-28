@@ -1,0 +1,60 @@
+
+{% extends "base.html" %}
+
+{% block title %}Modifier un membre - Kelyanti Hub{% endblock %}
+
+{% block content %}
+<section class="page-heading">
+    <span class="eyebrow">ADMINISTRATION</span>
+    <h1>Modifier un membre</h1>
+    <p>Personnalise le profil de {{ member.username }}.</p>
+</section>
+
+<div class="panel">
+
+    <div class="member-info">
+        <div class="member-avatar" style="--member-color:{{ member.theme_color }}">
+            {{ (member.display_name or member.username)[:1]|upper }}
+        </div>
+
+        <div class="member-text">
+            <strong>{{ member.display_name or member.username }}</strong>
+            <small>Identifiant : {{ member.username }}</small>
+        </div>
+    </div>
+
+    <form method="POST"
+          action="{{ url_for('edit_member_profile', member_id=member.id) }}"
+          class="form-stack">
+
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <label for="display_name">Sous-pseudo</label>
+        <input
+            id="display_name"
+            name="display_name"
+            value="{{ member.display_name or member.username }}"
+            minlength="1"
+            maxlength="30"
+            required
+        >
+
+        <label for="theme_color">Couleur du membre</label>
+        <input
+            id="theme_color"
+            name="theme_color"
+            type="color"
+            value="{{ member.theme_color }}"
+            required
+        >
+
+        <button type="submit" class="btn-primary">
+            Enregistrer les modifications
+        </button>
+
+        <a href="{{ url_for('members') }}" class="btn-secondary">
+            Retour aux membres
+        </a>
+    </form>
+</div>
+{% endblock %}

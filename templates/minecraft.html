@@ -1,0 +1,483 @@
+
+{% extends "base.html" %}
+
+{% block title %}Minecraft | Kelyanti Hub{% endblock %}
+
+{% block content %}
+
+<style>
+.mc-page {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+}
+
+.mc-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 15px;
+}
+
+.mc-header h1 {
+    margin: 0;
+    font-size: 28px;
+}
+
+.mc-subtitle {
+    opacity: .7;
+    margin-top: 6px;
+}
+
+.mc-status {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 11px 16px;
+    border-radius: 12px;
+    background: rgba(255,255,255,.06);
+    border: 1px solid rgba(255,255,255,.1);
+}
+
+.mc-dot {
+    width: 10px;
+    height: 10px;
+    background: #f0ad4e;
+    border-radius: 50%;
+}
+
+.mc-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 15px;
+}
+
+.mc-card {
+    background: var(--card-bg, rgba(255,255,255,.05));
+    border: 1px solid rgba(255,255,255,.09);
+    border-radius: 17px;
+    padding: 20px;
+    min-width: 0;
+}
+
+.mc-card h3 {
+    margin: 0 0 13px;
+    font-size: 16px;
+}
+
+.mc-value {
+    font-size: 24px;
+    font-weight: 750;
+}
+
+.mc-muted {
+    opacity: .65;
+    font-size: 13px;
+    margin-top: 5px;
+}
+
+.mc-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.mc-btn {
+    border: 0;
+    border-radius: 11px;
+    padding: 11px 16px;
+    font-weight: 650;
+    cursor: pointer;
+    color: white;
+    background: #5865f2;
+    transition: .2s;
+}
+
+.mc-btn:hover {
+    filter: brightness(1.15);
+    transform: translateY(-1px);
+}
+
+.mc-btn.green { background: #209b68; }
+.mc-btn.red { background: #d94d5c; }
+.mc-btn.orange { background: #c98231; }
+.mc-btn.gray { background: rgba(255,255,255,.12); }
+
+.mc-btn:disabled {
+    opacity: .45;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.mc-terminal {
+    background: #10131b;
+    color: #c8d6e5;
+    border-radius: 13px;
+    padding: 16px;
+    min-height: 220px;
+    max-height: 360px;
+    overflow: auto;
+    font-family: monospace;
+    font-size: 13px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.mc-command {
+    display: flex;
+    gap: 10px;
+    margin-top: 12px;
+}
+
+.mc-command input {
+    flex: 1;
+    min-width: 0;
+    padding: 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(255,255,255,.15);
+    background: rgba(255,255,255,.06);
+    color: inherit;
+}
+
+.mc-notice {
+    padding: 14px 16px;
+    border-radius: 12px;
+    background: rgba(240,173,78,.10);
+    border: 1px solid rgba(240,173,78,.25);
+    font-size: 14px;
+}
+
+.mc-feature-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.mc-feature {
+    padding: 17px;
+    border-radius: 14px;
+    background: rgba(255,255,255,.045);
+    border: 1px solid rgba(255,255,255,.08);
+}
+
+.mc-feature-icon {
+    font-size: 25px;
+    margin-bottom: 10px;
+}
+
+.mc-feature strong {
+    display: block;
+    margin-bottom: 5px;
+}
+
+.mc-feature span {
+    font-size: 12px;
+    opacity: .65;
+}
+
+.mc-message {
+    font-size: 13px;
+    margin-top: 10px;
+    opacity: .8;
+    min-height: 18px;
+}
+
+@media(max-width: 850px) {
+    .mc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .mc-feature-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media(max-width: 520px) {
+    .mc-grid { grid-template-columns: 1fr; }
+    .mc-feature-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .mc-command { flex-direction: column; }
+    .mc-header h1 { font-size: 23px; }
+}
+</style>
+
+<div class="mc-page">
+
+    <div class="mc-header">
+        <div>
+            <h1>🎮 Serveur Minecraft</h1>
+            <div class="mc-subtitle">
+                Gérez votre serveur Minecraft depuis Kelyanti Hub.
+            </div>
+        </div>
+
+        <div class="mc-status">
+            <span class="mc-dot"></span>
+            <span id="mc-status-text">Serveur non connecté</span>
+        </div>
+    </div>
+
+    <div class="mc-notice">
+        ⚠️ Le serveur Dell n'est pas encore configuré.
+        Cette interface est en préparation. Les commandes seront disponibles
+        lorsque le serveur sera connecté.
+    </div>
+
+    <div class="mc-grid">
+
+        <div class="mc-card">
+            <h3>🖥️ État du serveur</h3>
+            <div class="mc-value" id="mc-server-state">Hors ligne</div>
+            <div class="mc-muted">État de Minecraft</div>
+        </div>
+
+        <div class="mc-card">
+            <h3>👥 Joueurs connectés</h3>
+            <div class="mc-value" id="mc-player-count">0 / 20</div>
+            <div class="mc-muted">Joueurs actuellement en ligne</div>
+        </div>
+
+        <div class="mc-card">
+            <h3>💻 Serveur Dell</h3>
+            <div class="mc-value" id="mc-dell-state">Non connecté</div>
+            <div class="mc-muted">Connexion avec la machine</div>
+        </div>
+
+        <div class="mc-card">
+            <h3>⚙️ Processeur</h3>
+            <div class="mc-value" id="mc-cpu">-- %</div>
+            <div class="mc-muted">Utilisation du processeur</div>
+        </div>
+
+        <div class="mc-card">
+            <h3>🧠 Mémoire RAM</h3>
+            <div class="mc-value" id="mc-ram">-- %</div>
+            <div class="mc-muted">Mémoire utilisée</div>
+        </div>
+
+        <div class="mc-card">
+            <h3>🌐 Adresse du serveur</h3>
+            <div class="mc-value" style="font-size:17px">Non configurée</div>
+            <div class="mc-muted">Adresse Minecraft</div>
+        </div>
+
+    </div>
+
+    <div class="mc-card">
+        <h3>🎛️ Gestion du serveur</h3>
+
+        {% if is_admin %}
+        <div class="mc-actions">
+            <button class="mc-btn green" onclick="minecraftAction('start')">
+                ▶ Démarrer
+            </button>
+
+            <button class="mc-btn red" onclick="minecraftAction('stop')">
+                ■ Arrêter
+            </button>
+
+            <button class="mc-btn orange" onclick="minecraftAction('restart')">
+                ↻ Redémarrer
+            </button>
+
+            <button class="mc-btn gray" onclick="refreshMinecraft()">
+                ⟳ Actualiser
+            </button>
+        </div>
+        {% else %}
+        <p class="mc-muted">
+            Les commandes de gestion sont réservées à l'administrateur.
+        </p>
+        {% endif %}
+
+        <div class="mc-message" id="mc-action-message"></div>
+    </div>
+
+    <div class="mc-card">
+        <h3>🖥️ Console Minecraft</h3>
+
+        <div class="mc-terminal" id="mc-console">Kelyanti Hub - Console Minecraft
+
+En attente de connexion avec le serveur Dell...
+
+Lorsque le serveur sera connecté, les messages Minecraft apparaîtront ici.
+        </div>
+
+        {% if is_admin %}
+        <form class="mc-command" id="mc-command-form">
+            <input
+                type="text"
+                id="mc-command-input"
+                placeholder="Exemple : say Bonjour tout le monde"
+                autocomplete="off"
+                maxlength="200"
+            >
+            <button class="mc-btn" type="submit">Envoyer</button>
+        </form>
+        {% endif %}
+    </div>
+
+    <div class="mc-card">
+        <h3>🧰 Outils du serveur</h3>
+
+        <div class="mc-feature-grid">
+
+            <div class="mc-feature">
+                <div class="mc-feature-icon">👥</div>
+                <strong>Joueurs</strong>
+                <span>Voir les joueurs et gérer les accès.</span>
+            </div>
+
+            <div class="mc-feature">
+                <div class="mc-feature-icon">📁</div>
+                <strong>Fichiers</strong>
+                <span>Gérer les fichiers du serveur.</span>
+            </div>
+
+            <div class="mc-feature">
+                <div class="mc-feature-icon">🧩</div>
+                <strong>Plugins</strong>
+                <span>Préparer et gérer les plugins.</span>
+            </div>
+
+            <div class="mc-feature">
+                <div class="mc-feature-icon">💾</div>
+                <strong>Sauvegardes</strong>
+                <span>Créer et consulter les backups.</span>
+            </div>
+
+            <div class="mc-feature">
+                <div class="mc-feature-icon">📜</div>
+                <strong>Logs</strong>
+                <span>Consulter les journaux du serveur.</span>
+            </div>
+
+            <div class="mc-feature">
+                <div class="mc-feature-icon">⚙️</div>
+                <strong>Configuration</strong>
+                <span>Modifier les paramètres Minecraft.</span>
+            </div>
+
+            <div class="mc-feature">
+                <div class="mc-feature-icon">🗺️</div>
+                <strong>Mondes</strong>
+                <span>Gérer les mondes du serveur.</span>
+            </div>
+
+            <div class="mc-feature">
+                <div class="mc-feature-icon">📊</div>
+                <strong>Performances</strong>
+                <span>Surveiller les performances.</span>
+            </div>
+
+        </div>
+    </div>
+
+</div>
+
+<script>
+const MC_CSRF_TOKEN = {{ csrf_token()|tojson }};
+
+async function refreshMinecraft() {
+    try {
+        const response = await fetch("/api/minecraft/status");
+        if (!response.ok) throw new Error("Statut indisponible");
+
+        const data = await response.json();
+
+        document.getElementById("mc-status-text").textContent =
+            data.dell_online ? "Dell connecté" : "Serveur non connecté";
+
+        document.getElementById("mc-dell-state").textContent =
+            data.dell_online ? "En ligne" : "Non connecté";
+
+        document.getElementById("mc-server-state").textContent =
+            data.minecraft_online ? "En ligne" : "Hors ligne";
+
+        if (data.cpu_percent !== undefined) {
+            document.getElementById("mc-cpu").textContent =
+                data.cpu_percent + " %";
+        }
+
+        if (data.ram_percent !== undefined) {
+            document.getElementById("mc-ram").textContent =
+                data.ram_percent + " %";
+        }
+
+        if (data.minecraft_logs) {
+            document.getElementById("mc-console").textContent =
+                data.minecraft_logs;
+        }
+
+        if (data.players_online !== undefined &&
+            data.players_max !== undefined) {
+            document.getElementById("mc-player-count").textContent =
+                data.players_online + " / " + data.players_max;
+        }
+
+    } catch (error) {
+        document.getElementById("mc-status-text").textContent =
+            "Serveur non connecté";
+        document.getElementById("mc-dell-state").textContent =
+            "Non connecté";
+    }
+}
+
+async function minecraftAction(action, command = null) {
+    const message = document.getElementById("mc-action-message");
+
+    if (action === "stop" &&
+        !confirm("Veux-tu vraiment arrêter le serveur Minecraft ?")) {
+        return;
+    }
+
+    if (action === "restart" &&
+        !confirm("Veux-tu vraiment redémarrer le serveur Minecraft ?")) {
+        return;
+    }
+
+    message.textContent = "Envoi de la commande...";
+
+    try {
+        const response = await fetch("/api/minecraft/action", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "X-CSRF-Token": MC_CSRF_TOKEN
+            },
+            body: JSON.stringify({
+                action: action,
+                command: command
+            })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.error || "Erreur lors de l'envoi");
+        }
+
+        message.textContent =
+            data.message || "Commande envoyée. En attente du serveur.";
+
+    } catch (error) {
+        message.textContent = error.message;
+    }
+}
+
+const commandForm = document.getElementById("mc-command-form");
+
+if (commandForm) {
+    commandForm.addEventListener("submit", function(event) {
+        event.preventDefault();
+
+        const input = document.getElementById("mc-command-input");
+        const command = input.value.trim();
+
+        if (!command) return;
+
+        minecraftAction("command", command);
+        input.value = "";
+    });
+}
+
+refreshMinecraft();
+setInterval(refreshMinecraft, 10000);
+</script>
+
+{% endblock %}

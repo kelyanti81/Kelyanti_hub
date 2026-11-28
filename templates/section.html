@@ -6,17 +6,25 @@
 
 {% if page == 'dashboard' %}
 
-<section class="page-heading">
-    <span class="eyebrow">ESPACE PERSONNEL</span>
+<section class="page-heading dashboard-welcome">
+    <span class="eyebrow">TON ESPACE PERSONNEL</span>
     <h1>Bienvenue, {{ display_name }} !</h1>
-    <p>Retrouve tes applications et tes espaces sur Kelyanti Hub.</p>
+    <p>Retrouve tes applications et surveille tes services depuis Kelyanti Hub.</p>
 </section>
 
-<div class="panel" id="dell-dashboard-status">
-    <h2>État du serveur Dell</h2>
+<div class="panel dashboard-server-panel" id="dell-dashboard-status">
+    <div class="dashboard-panel-heading">
+        <div>
+            <span class="eyebrow">SURVEILLANCE</span>
+            <h2>État de tes serveurs</h2>
+        </div>
+        <span class="server-indicator {% if dell_status.online %}good{% else %}bad{% endif %}">
+            {% if dell_status.online %}● En ligne{% else %}● Hors ligne{% endif %}
+        </span>
+    </div>
 
     <div class="status-grid">
-        <div>
+        <div class="server-status-item">
             <strong>Ordinateur Dell</strong>
             <div id="dell-online-label"
                  class="big-status {% if dell_status.online %}good{% else %}bad{% endif %}">
@@ -26,15 +34,13 @@
             <p id="dell-details">
                 {% if dell_status.online %}
                     {{ dell_status.data.hostname }}
-                    · CPU {{ dell_status.data.cpu_percent }} %
-                    · RAM {{ dell_status.data.memory_percent }} %
                 {% else %}
                     Aucun signal récent reçu de l'agent Dell.
                 {% endif %}
             </p>
         </div>
 
-        <div>
+        <div class="server-status-item">
             <strong>Serveur Minecraft</strong>
             <div id="minecraft-online-label"
                  class="big-status {% if dell_status.online and dell_status.minecraft %}good{% else %}bad{% endif %}">
@@ -48,65 +54,109 @@
         </div>
     </div>
 
+    {% if dell_status.online %}
+    <div class="dashboard-metrics">
+        <div class="metric-item">
+            <div class="metric-heading">
+                <span>Processeur (CPU)</span>
+                <strong>{{ dell_status.data.cpu_percent }} %</strong>
+            </div>
+            <div class="metric-track">
+                <div class="metric-fill cpu-fill"
+                     style="width: {{ dell_status.data.cpu_percent }}%"></div>
+            </div>
+        </div>
+
+        <div class="metric-item">
+            <div class="metric-heading">
+                <span>Mémoire vive (RAM)</span>
+                <strong>{{ dell_status.data.memory_percent }} %</strong>
+            </div>
+            <div class="metric-track">
+                <div class="metric-fill ram-fill"
+                     style="width: {{ dell_status.data.memory_percent }}%"></div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
     <p id="dell-last-update" class="field-help">
         {% if dell_status.online %}
-            Dernier signal : il y a {{ dell_status.age }} seconde(s).
+            Dernier signal reçu il y a {{ dell_status.age }} seconde(s).
         {% else %}
             En attente du prochain signal.
         {% endif %}
     </p>
+
+    <a class="card-link" href="{{ url_for('minecraft') }}">Voir la surveillance complète →</a>
 </div>
 
-<div class="dashboard-grid">
-
-    {% if navigation_items|selectattr('key','equalto','minecraft')|list %}
-    <a class="dashboard-card" href="{{ url_for('minecraft') }}">
-        <div class="card-icon">
-            <svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 9h16M9 4v5m6-5v5M9 20v-6h6v6"/></svg>
+<section class="dashboard-app-section">
+    <div class="section-title-row">
+        <div>
+            <span class="eyebrow">TES APPLICATIONS</span>
+            <h2>Mes espaces</h2>
         </div>
-        <h2>Minecraft</h2>
-        <p>État du serveur Dell et espace Minecraft.</p>
-        <span class="card-link">Ouvrir l'espace →</span>
-    </a>
-    {% endif %}
+    </div>
 
-    {% if navigation_items|selectattr('key','equalto','arduino')|list %}
-    <a class="dashboard-card" href="{{ url_for('arduino') }}">
-        <div class="card-icon">
-            <svg viewBox="0 0 24 24"><path d="M8 8a4 4 0 1 0 0 8h8a4 4 0 1 0 0-8zM2 12h4m12 0h4M12 5v3m0 8v3"/></svg>
-        </div>
-        <h2>Arduino</h2>
-        <p>Tes projets et outils Arduino.</p>
-        <span class="card-link">Ouvrir l'espace →</span>
-    </a>
-    {% endif %}
+    <div class="dashboard-grid">
 
-    {% if navigation_items|selectattr('key','equalto','account')|list %}
-    <a class="dashboard-card" href="{{ url_for('account') }}">
-        <div class="card-icon">
-            <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
-        </div>
-        <h2>Mon compte</h2>
-        <p>Consulte tes informations personnelles.</p>
-        <span class="card-link">Voir mon compte →</span>
-    </a>
-    {% endif %}
+        {% if navigation_items|selectattr('key','equalto','minecraft')|list %}
+        <a class="dashboard-card minecraft-card" href="{{ url_for('minecraft') }}">
+            <div class="card-icon">
+                <svg viewBox="0 0 24 24">
+                    <path d="M4 4h16v16H4zM4 9h16M9 4v5m6-5v5M9 20v-6h6v6"/>
+                </svg>
+            </div>
+            <h2>Minecraft</h2>
+            <p>Surveille ton serveur Dell et retrouve ton espace Minecraft.</p>
+            <span class="card-link">Ouvrir l'espace →</span>
+        </a>
+        {% endif %}
 
-    {% if navigation_items|selectattr('key','equalto','settings')|list %}
-    <a class="dashboard-card" href="{{ url_for('settings') }}">
-        <div class="card-icon">
-            <svg viewBox="0 0 24 24">
-                <circle cx="12" cy="12" r="3"/>
-                <path d="M19 13.5a7 7 0 0 0 0-3l2-1.5-2-3.5-2.3 1a7 7 0 0 0-2.5-1.4L14 3h-4l-.3 2.1a7 7 0 0 0-2.5 1.4l-2.3-1-2 3.5 2 1.5a7 7 0 0 0 0 3l-2 1.5 2 3.5 2.3-1a7 7 0 0 0 2.5 1.4L10 21h4l.3-2.1a7 7 0 0 0 2.5-1.4l2.3 1 2-3.5z"/>
-            </svg>
-        </div>
-        <h2>Paramètres</h2>
-        <p>Personnalise ton profil et tes préférences.</p>
-        <span class="card-link">Ouvrir les paramètres →</span>
-    </a>
-    {% endif %}
+        {% if navigation_items|selectattr('key','equalto','arduino')|list %}
+        <a class="dashboard-card arduino-card" href="{{ url_for('arduino') }}">
+            <div class="card-icon">
+                <svg viewBox="0 0 24 24">
+                    <path d="M8 8a4 4 0 1 0 0 8h8a4 4 0 1 0 0-8zM2 12h4m12 0h4M12 5v3m0 8v3"/>
+                </svg>
+            </div>
+            <h2>Arduino</h2>
+            <p>Retrouve tes projets et tes outils Arduino.</p>
+            <span class="card-link">Ouvrir l'espace →</span>
+        </a>
+        {% endif %}
 
-</div>
+        {% if navigation_items|selectattr('key','equalto','account')|list %}
+        <a class="dashboard-card account-card" href="{{ url_for('account') }}">
+            <div class="card-icon">
+                <svg viewBox="0 0 24 24">
+                    <circle cx="12" cy="8" r="4"/>
+                    <path d="M4 21a8 8 0 0 1 16 0"/>
+                </svg>
+            </div>
+            <h2>Mon compte</h2>
+            <p>Consulte tes informations personnelles et ton profil.</p>
+            <span class="card-link">Voir mon compte →</span>
+        </a>
+        {% endif %}
+
+        {% if navigation_items|selectattr('key','equalto','settings')|list %}
+        <a class="dashboard-card settings-card" href="{{ url_for('settings') }}">
+            <div class="card-icon">
+                <svg viewBox="0 0 24 24">
+                    <circle cx="12" cy="12" r="3"/>
+                    <path d="M19 13.5a7 7 0 0 0 0-3l2-1.5-2-3.5-2.3 1a7 7 0 0 0-2.5-1.4L14 3h-4l-.3 2.1a7 7 0 0 0-2.5 1.4l-2.3-1-2 3.5 2 1.5a7 7 0 0 0 0 3l-2 1.5 2 3.5 2.3-1a7 7 0 0 0 2.5 1.4L10 21h4l.3-2.1a7 7 0 0 0 2.5-1.4l2.3 1 2-3.5z"/>
+                </svg>
+            </div>
+            <h2>Paramètres</h2>
+            <p>Personnalise ton profil et tes préférences.</p>
+            <span class="card-link">Ouvrir les paramètres →</span>
+        </a>
+        {% endif %}
+
+    </div>
+</section>
 
 {% elif page == 'minecraft' %}
 

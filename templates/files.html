@@ -1,0 +1,232 @@
+
+{% extends "base.html" %}
+
+{% block title %}Mes fichiers | Kelyanti Hub{% endblock %}
+
+{% block content %}
+
+<style>
+.files-page {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.files-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 15px;
+}
+
+.files-header h1 {
+    margin: 0;
+    font-size: 28px;
+}
+
+.files-subtitle {
+    opacity: .7;
+    margin-top: 6px;
+}
+
+.files-card {
+    padding: 22px;
+    border-radius: 17px;
+    background: var(--card-bg, rgba(255,255,255,.05));
+    border: 1px solid rgba(255,255,255,.1);
+}
+
+.files-info {
+    padding: 14px 16px;
+    border-radius: 12px;
+    background: rgba(240,173,78,.10);
+    border: 1px solid rgba(240,173,78,.25);
+    font-size: 14px;
+}
+
+.files-dropzone {
+    border: 2px dashed rgba(255,255,255,.2);
+    border-radius: 16px;
+    padding: 40px 20px;
+    text-align: center;
+    margin-top: 18px;
+}
+
+.files-dropzone .files-icon {
+    font-size: 42px;
+    margin-bottom: 12px;
+}
+
+.files-dropzone h3 {
+    margin: 0 0 8px;
+}
+
+.files-dropzone p {
+    opacity: .65;
+    font-size: 13px;
+}
+
+.files-button {
+    display: inline-block;
+    border: 0;
+    border-radius: 10px;
+    padding: 11px 17px;
+    background: #5865f2;
+    color: white;
+    font-weight: 650;
+    cursor: pointer;
+}
+
+.files-button:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+.files-categories {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 13px;
+}
+
+.files-category {
+    padding: 18px;
+    border-radius: 14px;
+    background: rgba(255,255,255,.045);
+    border: 1px solid rgba(255,255,255,.08);
+}
+
+.files-category-icon {
+    font-size: 27px;
+    margin-bottom: 9px;
+}
+
+.files-category strong {
+    display: block;
+}
+
+.files-category span {
+    display: block;
+    opacity: .6;
+    font-size: 12px;
+    margin-top: 5px;
+}
+
+.files-empty {
+    padding: 35px 15px;
+    text-align: center;
+    opacity: .65;
+}
+
+.files-empty-icon {
+    font-size: 36px;
+    margin-bottom: 10px;
+}
+
+.files-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.files-table th,
+.files-table td {
+    padding: 13px 10px;
+    text-align: left;
+    border-bottom: 1px solid rgba(255,255,255,.08);
+    font-size: 13px;
+}
+
+.files-table th {
+    opacity: .6;
+}
+
+@media(max-width: 700px) {
+    .files-categories {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .files-table th:nth-child(2),
+    .files-table td:nth-child(2),
+    .files-table th:nth-child(3),
+    .files-table td:nth-child(3) {
+        display: none;
+    }
+}
+</style>
+
+<div class="files-page">
+
+    <div class="files-header">
+        <div>
+            <h1>📁 Mes fichiers</h1>
+            <div class="files-subtitle">
+                Ton espace personnel de stockage Kelyanti Hub.
+            </div>
+        </div>
+    </div>
+
+    <div class="files-info">
+        🔒 Tes fichiers seront privés : les autres membres ne pourront pas
+        consulter ton espace personnel.
+    </div>
+
+    <div class="files-card">
+        <h3>⬆️ Ajouter un fichier</h3>
+
+        <div class="files-dropzone">
+            <div class="files-icon">📤</div>
+            <h3>Dépose tes fichiers ici</h3>
+            <p>
+                Photos, vidéos et documents pourront être envoyés
+                dans ton espace personnel.
+            </p>
+
+            <button class="files-button" disabled>
+                Ajouter des fichiers
+            </button>
+
+            <p>Envoi disponible après la configuration du stockage.</p>
+        </div>
+    </div>
+
+    <div class="files-categories">
+
+        <div class="files-category">
+            <div class="files-category-icon">🖼️</div>
+            <strong>Images</strong>
+            <span>Photos et images</span>
+        </div>
+
+        <div class="files-category">
+            <div class="files-category-icon">🎬</div>
+            <strong>Vidéos</strong>
+            <span>Clips et vidéos</span>
+        </div>
+
+        <div class="files-category">
+            <div class="files-category-icon">📄</div>
+            <strong>Documents</strong>
+            <span>PDF et documents</span>
+        </div>
+
+        <div class="files-category">
+            <div class="files-category-icon">📦</div>
+            <strong>Autres</strong>
+            <span>Autres fichiers</span>
+        </div>
+
+    </div>
+
+    <div class="files-card">
+        <h3>🗂️ Mes fichiers enregistrés</h3>
+
+        <div class="files-empty">
+            <div class="files-empty-icon">📂</div>
+            <strong>Aucun fichier pour le moment</strong>
+            <p>Ton espace de stockage sera disponible prochainement.</p>
+        </div>
+    </div>
+
+</div>
+
+{% endblock %}

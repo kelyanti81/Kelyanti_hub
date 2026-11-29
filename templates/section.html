@@ -1,4 +1,3 @@
-
 {% extends "base.html" %}
 {% block title %}{{ page|capitalize }} - Kelyanti Hub{% endblock %}
 
@@ -312,7 +311,7 @@
 </div>
 
 <div class="panel">
-    <h2>Mon profil</h2>
+    <h2>Mon profil et mon apparence</h2>
 
     <form method="POST" action="{{ url_for('update_profile') }}" class="form-stack">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -321,15 +320,46 @@
         <input value="{{ current_user.username }}" disabled>
 
         <label>Mon sous-pseudo</label>
-        <input name="display_name" value="{{ display_name }}" maxlength="30" required>
+        <input
+            name="display_name"
+            value="{{ display_name }}"
+            maxlength="30"
+            required
+        >
 
         <label>Ma couleur personnelle</label>
         <div class="color-picker">
-            <input type="color" name="theme_color" value="{{ theme_color }}">
-            <span>Choisis ta couleur personnelle.</span>
+            <input
+                type="color"
+                name="theme_color"
+                value="{{ theme_color }}"
+            >
+            <span>Couleur des éléments et des icônes.</span>
         </div>
 
-        <button class="btn-primary">Enregistrer mes paramètres</button>
+        <label>Mon fond d'écran</label>
+        <div class="color-picker">
+            <input
+                type="color"
+                name="background_color"
+                value="{{ current_user.background_color|default('#0b0d17') }}"
+            >
+            <span>Couleur de fond de mes pages.</span>
+        </div>
+
+        <label>Couleur de mes panneaux</label>
+        <div class="color-picker">
+            <input
+                type="color"
+                name="surface_color"
+                value="{{ current_user.surface_color|default('#141827') }}"
+            >
+            <span>Couleur des cartes et des panneaux.</span>
+        </div>
+
+        <button class="btn-primary" type="submit">
+            Enregistrer mes paramètres
+        </button>
     </form>
 </div>
 
@@ -342,8 +372,8 @@
         <a class="settings-shortcut" href="{{ url_for('admin_settings') }}">
             <span class="settings-shortcut-icon">⚙</span>
             <span>
-                <strong>Personnalisation du site</strong>
-                <small>Modifier les onglets, leur affichage et le thème général.</small>
+                <strong>Personnalisation des onglets</strong>
+                <small>Modifier les noms et l'affichage des onglets.</small>
             </span>
             <span class="shortcut-arrow">→</span>
         </a>

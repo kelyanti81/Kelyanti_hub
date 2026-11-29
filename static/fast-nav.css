@@ -5,6 +5,8 @@
 
     -webkit-backdrop-filter: blur(18px);
     backdrop-filter: blur(18px);
+
+    will-change: transform;
 }
 
 .mobile-navigation a {
@@ -15,6 +17,8 @@
 
     -webkit-tap-highlight-color: transparent;
     touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
 }
 
 .mobile-navigation a:active,

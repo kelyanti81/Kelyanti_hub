@@ -1,37 +1,104 @@
 
-document.addEventListener("DOMContentLoaded", () => {
-    const nav = document.querySelector(".mobile-navigation");
-    if (!nav) return;
+(() => {
+    "use strict";
 
-    const links = nav.querySelectorAll("a");
+    const navigation = document.querySelector(".mobile-navigation");
+
+    if (!navigation) return;
+
     const prefetched = new Set();
+    const MAX_PREFETCH = 6;
 
-    function prepare(link) {
-        if (!link || prefetched.has(link.href)) return;
+    const connection = navigator.connection ||
+        navigator.mozConnection ||
+        navigator.webkitConnection;
 
-        const url = new URL(link.href, location.href);
+    function canPrefetch() {
+        if (location.protocol !== "https:") return false;
+        if (connection?.saveData) return false;
+
+        const effectiveType = connection?.effectiveType;
+
+        if (effectiveType === "slow-2g" || effectiveType === "2g") {
+            return false;
+        }
+
+        return true;
+    }
+
+    function prefetchLink(link) {
+        if (!link || !canPrefetch()) return;
+
+        const href = link.href;
+
+        if (!href || prefetched.has(href)) return;
+        if (prefetched.size >= MAX_PREFETCH) return;
+
+        let url;
+
+        try {
+            url = new URL(href, location.href);
+        } catch {
+            return;
+        }
 
         if (url.origin !== location.origin) return;
-        if (navigator.connection?.saveData) return;
+        if (url.pathname === location.pathname) return;
+        if (url.pathname === "/logout") return;
 
-        prefetched.add(link.href);
+        prefetched.add(href);
 
         const hint = document.createElement("link");
         hint.rel = "prefetch";
-        hint.href = link.href;
+        hint.as = "document";
+        hint.href = url.href;
+
         document.head.appendChild(hint);
     }
 
-    links.forEach(link => {
-        link.addEventListener("pointerenter", () => prepare(link));
-        link.addEventListener("touchstart", () => prepare(link), {
-            passive: true,
-            once: true
+    function findLink(event) {
+        const target = event.target;
+
+        if (!(target instanceof Element)) return null;
+
+        return target.closest("a[href]");
+    }
+
+    navigation.addEventListener("pointerover", event => {
+        const link = findLink(event);
+
+        if (link) {
+            prefetchLink(link);
+        }
+    }, { passive: true });
+
+    navigation.addEventListener("focusin", event => {
+        const link = findLink(event);
+
+        if (link) {
+            prefetchLink(link);
+        }
+    });
+
+    navigation.addEventListener("pointerdown", event => {
+        const link = findLink(event);
+
+        if (!link) return;
+
+        navigation.querySelectorAll("a.tap-active").forEach(item => {
+            item.classList.remove("tap-active");
         });
 
-        link.addEventListener("pointerdown", () => {
-            links.forEach(item => item.classList.remove("tap-active"));
-            link.classList.add("tap-active");
+        link.classList.add("tap-active");
+    }, { passive: true });
+
+    function removeTapEffect() {
+        navigation.querySelectorAll("a.tap-active").forEach(link => {
+            link.classList.remove("tap-active");
         });
-    });
-});
+    }
+
+    navigation.addEventListener("pointerup", removeTapEffect, { passive: true });
+    navigation.addEventListener("pointercancel", removeTapEffect, { passive: true });
+    window.addEventListener("pagehide", removeTapEffect);
+})();

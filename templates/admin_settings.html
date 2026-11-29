@@ -1,4 +1,3 @@
-
 {% extends "base.html" %}
 {% block title %}Personnalisation - Kelyanti Hub{% endblock %}
 
@@ -6,8 +5,8 @@
 
 <section class="page-heading">
     <span class="eyebrow">ADMINISTRATION</span>
-    <h1>Personnalisation du site</h1>
-    <p>Modifie les onglets et le thème général de Kelyanti Hub.</p>
+    <h1>Personnalisation des onglets</h1>
+    <p>Gère les onglets et leur affichage sur Kelyanti Hub.</p>
 </section>
 
 <form method="POST" class="form-stack admin-custom-form">
@@ -16,8 +15,8 @@
     <div class="panel">
         <h2>Onglets de navigation</h2>
         <p>
-            Décoche « Afficher » pour retirer un onglet de la barre latérale,
-            de la barre mobile et des cartes de l'accueil.
+            Modifie les noms et l'affichage des onglets.
+            Les permissions individuelles restent configurées dans la gestion des membres.
         </p>
 
         {% for key,item in nav.items() %}
@@ -42,43 +41,23 @@
             </label>
         </div>
         {% endfor %}
-    </div>
-
-    <div class="panel">
-        <h2>Thème général</h2>
-
-        <label>Couleur de fond</label>
-        <input
-            type="color"
-            name="background"
-            value="{{ site_theme.background|default('#0c0b13') }}"
-        >
-
-        <label>Couleur des panneaux</label>
-        <input
-            type="color"
-            name="surface"
-            value="{{ site_theme.surface|default('#151421') }}"
-        >
 
         <button class="btn-primary" type="submit">
-            Enregistrer la personnalisation
+            Enregistrer les onglets
         </button>
     </div>
 </form>
 
 <div class="panel reset-panel">
-    <h2>Réinitialiser la personnalisation</h2>
-
+    <h2>Réinitialiser les onglets</h2>
     <p>
-        Restaure les noms, l'affichage des onglets et le thème d'origine.
-        Les comptes, les mots de passe et les couleurs personnelles des membres
-        seront conservés.
+        Restaure les noms et l'affichage des onglets.
+        Les comptes et les fonds personnels seront conservés.
     </p>
 
     <form
         method="POST"
-        data-confirm="Réinitialiser les onglets et le thème du site ? Les comptes ne seront pas supprimés."
+        data-confirm="Réinitialiser les onglets ? Les comptes et les fonds personnels seront conservés."
     >
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="reset_customization" value="1">

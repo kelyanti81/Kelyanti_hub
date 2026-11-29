@@ -18,10 +18,10 @@
 
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='8') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='profile.css', v='2') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='fast-nav.css', v='2') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='fast-nav.css', v='3') }}">
 
-    <script defer src="{{ url_for('static', filename='app.js', v='2') }}"></script>
-    <script defer src="{{ url_for('static', filename='fast-nav.js', v='2') }}"></script>
+    <script defer src="{{ url_for('static', filename='app.js', v='3') }}"></script>
+    <script defer src="{{ url_for('static', filename='fast-nav.js', v='3') }}"></script>
 </head>
 
 <body style="--user-accent: {{ theme_color }}; --background: {{ site_background }}; --surface: {{ site_surface }}">
@@ -96,7 +96,7 @@
 
     </aside>
 
-    <main class="main-content">
+    <main class="main-content" id="main-content">
 
         <header class="topbar">
             <div>

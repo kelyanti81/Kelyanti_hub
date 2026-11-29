@@ -1,4 +1,3 @@
-
 import os
 import re
 import json
@@ -29,6 +28,9 @@ ADMIN_PASSWORD = os.environ.get("HUB_PASSWORD", "")
 DELL_AGENT_TOKEN = os.environ.get("DELL_AGENT_TOKEN", "")
 
 DEFAULT_COLOR = "#8b5cf6"
+DEFAULT_BACKGROUND = "#0b0d17"
+DEFAULT_SURFACE = "#141827"
+
 ONLINE_SECONDS = 100
 DELL_ONLINE_SECONDS = 110
 
@@ -77,7 +79,6 @@ DEFAULT_PERMISSIONS = {
     key: True for key in AVAILABLE_TABS
 }
 
-# Association entre les routes Flask et les onglets.
 ENDPOINT_TABS = {
     "dashboard": "dashboard",
     "minecraft": "minecraft",
@@ -85,11 +86,9 @@ ENDPOINT_TABS = {
     "arduino": "arduino",
     "account": "account",
     "settings": "settings",
-
     "minecraft_status_api": "minecraft",
     "minecraft_action_api": "minecraft",
     "dell_status_api": "minecraft",
-
     "update_profile": "settings",
     "change_password": "account",
 }
@@ -118,6 +117,8 @@ def init_db():
             "ALTER TABLE members ADD COLUMN IF NOT EXISTS active BOOLEAN NOT NULL DEFAULT TRUE",
             "ALTER TABLE members ADD COLUMN IF NOT EXISTS display_name TEXT NOT NULL DEFAULT ''",
             "ALTER TABLE members ADD COLUMN IF NOT EXISTS theme_color TEXT NOT NULL DEFAULT '#8b5cf6'",
+            "ALTER TABLE members ADD COLUMN IF NOT EXISTS background_color TEXT NOT NULL DEFAULT '#0b0d17'",
+            "ALTER TABLE members ADD COLUMN IF NOT EXISTS surface_color TEXT NOT NULL DEFAULT '#141827'",
             "ALTER TABLE members ADD COLUMN IF NOT EXISTS last_seen TIMESTAMPTZ",
             """
             ALTER TABLE members
@@ -188,7 +189,12 @@ def get_admin_settings():
     with connect_db() as db:
         rows = db.execute("""
             SELECT key,value FROM settings
-            WHERE key IN ('admin_display_name','admin_theme_color')
+            WHERE key IN (
+                'admin_display_name',
+                'admin_theme_color',
+                'admin_background_color',
+                'admin_surface_color'
+            )
         """).fetchall()
 
     return {r["key"]: r["value"] for r in rows}
@@ -227,9 +233,7 @@ def get_member_permissions(username):
             if key in stored:
                 permissions[key] = bool(stored[key])
 
-    # L'accueil reste toujours accessible.
     permissions["dashboard"] = True
-
     return permissions
 
 
@@ -253,9 +257,14 @@ def current_user():
             "display_name": settings.get("admin_display_name", ADMIN_USERNAME),
             "grade": "admin",
             "theme_color": settings.get("admin_theme_color", DEFAULT_COLOR),
+            "background_color": settings.get(
+                "admin_background_color", DEFAULT_BACKGROUND
+            ),
+            "surface_color": settings.get(
+                "admin_surface_color", DEFAULT_SURFACE
+            ),
             "active": True
         }
-
         return g._current_user
 
     member = get_member(username)
@@ -273,9 +282,7 @@ def login_required(fn):
     def wrapper(*args, **kwargs):
         if not current_user():
             return redirect(url_for("login"))
-
         return fn(*args, **kwargs)
-
     return wrapper
 
 
@@ -284,16 +291,13 @@ def admin_required(fn):
     def wrapper(*args, **kwargs):
         if session.get("role") != "admin":
             abort(403)
-
         return fn(*args, **kwargs)
-
     return wrapper
 
 
 def csrf_token():
     if "_csrf_token" not in session:
         session["_csrf_token"] = secrets.token_hex(24)
-
     return session["_csrf_token"]
 
 
@@ -307,7 +311,6 @@ def protect_forms():
             request.form.get("csrf_token", "")
             or request.headers.get("X-CSRF-Token", "")
         )
-
         expected = session.get("_csrf_token", "")
 
         if (
@@ -327,7 +330,6 @@ def check_member_tab_permission():
     if not session.get("username"):
         return
 
-    # L'administrateur conserve tous les accès.
     if session.get("role") == "admin":
         return
 
@@ -386,25 +388,21 @@ def navigation_items():
 @app.context_processor
 def inject_globals():
     user = current_user()
-    theme = read_json_setting("site_theme", {})
 
     bg = (
-        theme.get("background", "#0c0b13")
-        if isinstance(theme, dict)
-        else "#0c0b13"
+        user.get("background_color", DEFAULT_BACKGROUND)
+        if user else DEFAULT_BACKGROUND
     )
-
     surface = (
-        theme.get("surface", "#151421")
-        if isinstance(theme, dict)
-        else "#151421"
+        user.get("surface_color", DEFAULT_SURFACE)
+        if user else DEFAULT_SURFACE
     )
 
     if not re.fullmatch(r"#[0-9a-fA-F]{6}", str(bg)):
-        bg = "#0c0b13"
+        bg = DEFAULT_BACKGROUND
 
     if not re.fullmatch(r"#[0-9a-fA-F]{6}", str(surface)):
-        surface = "#151421"
+        surface = DEFAULT_SURFACE
 
     nav = [
         item for item in navigation_items()
@@ -415,10 +413,8 @@ def inject_globals():
         )
     ]
 
-    # Filtrage individuel des onglets pour les membres.
     if user and session.get("role") != "admin":
         permissions = get_member_permissions(session["username"])
-
         nav = [
             item for item in nav
             if permissions.get(item["key"], False)
@@ -466,7 +462,6 @@ def login():
             session.clear()
             session["username"] = ADMIN_USERNAME
             session["role"] = "admin"
-
             return redirect(url_for("dashboard"))
 
         member = get_member(username)
@@ -479,7 +474,6 @@ def login():
             session.clear()
             session["username"] = member["username"]
             session["role"] = member["grade"]
-
             return redirect(url_for("dashboard"))
 
         flash("Identifiant ou mot de passe incorrect.", "error")
@@ -542,7 +536,7 @@ def settings():
 
 
 # ==================================================
-# PROFIL
+# PROFIL ET PERSONNALISATION INDIVIDUELLE
 # ==================================================
 
 @app.post("/settings/profile")
@@ -550,6 +544,12 @@ def settings():
 def update_profile():
     name = request.form.get("display_name", "").strip()
     color = request.form.get("theme_color", DEFAULT_COLOR).strip()
+    background = request.form.get(
+        "background_color", DEFAULT_BACKGROUND
+    ).strip()
+    surface = request.form.get(
+        "surface_color", DEFAULT_SURFACE
+    ).strip()
 
     if not name or len(name) > 30:
         flash(
@@ -558,22 +558,35 @@ def update_profile():
         )
         return redirect(url_for("settings"))
 
-    if not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
-        flash("La couleur choisie n'est pas valide.", "error")
-        return redirect(url_for("settings"))
+    for value in (color, background, surface):
+        if not re.fullmatch(r"#[0-9a-fA-F]{6}", value):
+            flash("Une couleur choisie n'est pas valide.", "error")
+            return redirect(url_for("settings"))
 
     if session.get("role") == "admin":
         set_setting("admin_display_name", name)
         set_setting("admin_theme_color", color)
+        set_setting("admin_background_color", background)
+        set_setting("admin_surface_color", surface)
     else:
         with connect_db() as db:
             db.execute("""
                 UPDATE members
-                SET display_name=%s, theme_color=%s
+                SET display_name=%s,
+                    theme_color=%s,
+                    background_color=%s,
+                    surface_color=%s
                 WHERE username=%s
-            """, (name, color, session["username"]))
+            """, (
+                name,
+                color,
+                background,
+                surface,
+                session["username"]
+            ))
 
-    flash("Tes paramètres ont été enregistrés.", "success")
+    g._current_user_loaded = False
+    flash("Tes paramètres personnels ont été enregistrés.", "success")
     return redirect(url_for("settings"))
 
 
@@ -722,9 +735,9 @@ def edit_member_profile(member_id):
     return render_template("edit_member.html", member=member)
 
 
-# --------------------------------------------------
+# ==================================================
 # AUTORISATIONS INDIVIDUELLES DES ONGLETS
-# --------------------------------------------------
+# ==================================================
 
 @app.route(
     "/members/<int:member_id>/permissions",
@@ -768,7 +781,6 @@ def member_permissions_page(member_id):
                 request.form.get(f"permission_{key}") == "on"
             )
 
-        # L'accueil reste toujours disponible.
         updated["dashboard"] = True
 
         with connect_db() as db:
@@ -782,7 +794,6 @@ def member_permissions_page(member_id):
             "Les autorisations de ce membre ont été enregistrées.",
             "success"
         )
-
         return redirect(url_for("members"))
 
     return render_template(
@@ -1196,7 +1207,7 @@ def dell_command_result():
 
 
 # ==================================================
-# PERSONNALISATION DU SITE
+# PERSONNALISATION DES ONGLETS (ADMIN)
 # ==================================================
 
 @app.route("/admin/settings", methods=["GET", "POST"])
@@ -1212,19 +1223,11 @@ def admin_settings():
             json.dumps(DEFAULT_NAV, ensure_ascii=False)
         )
 
-        set_setting(
-            "site_theme",
-            json.dumps({
-                "background": "#0c0b13",
-                "surface": "#151421"
-            })
-        )
-
         flash(
-            "La personnalisation a été réinitialisée. Les comptes sont conservés.",
+            "Les onglets ont été réinitialisés. "
+            "Les comptes et les fonds personnels sont conservés.",
             "success"
         )
-
         return redirect(url_for("admin_settings"))
 
     if request.method == "POST":
@@ -1259,34 +1262,12 @@ def admin_settings():
             for item in DEFAULT_NAV
         ]
 
-        bg = request.form.get("background", "#0c0b13")
-        surface = request.form.get("surface", "#151421")
-
-        if (
-            not re.fullmatch(r"#[0-9a-fA-F]{6}", bg)
-            or not re.fullmatch(r"#[0-9a-fA-F]{6}", surface)
-        ):
-            flash("Une couleur du thème est invalide.", "error")
-            return redirect(url_for("admin_settings"))
-
         set_setting(
             "navigation_config",
             json.dumps(nav, ensure_ascii=False)
         )
 
-        set_setting(
-            "site_theme",
-            json.dumps({
-                "background": bg,
-                "surface": surface
-            })
-        )
-
-        flash(
-            "La personnalisation du site a été enregistrée.",
-            "success"
-        )
-
+        flash("Les onglets ont été enregistrés.", "success")
         return redirect(url_for("admin_settings"))
 
     nav = {
@@ -1294,15 +1275,9 @@ def admin_settings():
         for x in navigation_items()
     }
 
-    theme = read_json_setting("site_theme", {
-        "background": "#0c0b13",
-        "surface": "#151421"
-    })
-
     return render_template(
         "admin_settings.html",
-        nav=nav,
-        site_theme=theme
+        nav=nav
     )
 
 

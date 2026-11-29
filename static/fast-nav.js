@@ -2,103 +2,322 @@
 (() => {
     "use strict";
 
-    const navigation = document.querySelector(".mobile-navigation");
+    const CACHE_DURATION = 60000;
+    const MAX_CACHE = 12;
+    const cache = new Map();
 
-    if (!navigation) return;
+    let navigationBusy = false;
 
-    const prefetched = new Set();
-    const MAX_PREFETCH = 6;
+    function getCached(url) {
+        const item = cache.get(url);
 
-    const connection = navigator.connection ||
-        navigator.mozConnection ||
-        navigator.webkitConnection;
+        if (!item) return null;
 
-    function canPrefetch() {
-        if (location.protocol !== "https:") return false;
-        if (connection?.saveData) return false;
+        if (Date.now() - item.time > CACHE_DURATION) {
+            cache.delete(url);
+            return null;
+        }
 
-        const effectiveType = connection?.effectiveType;
+        return item.html;
+    }
 
-        if (effectiveType === "slow-2g" || effectiveType === "2g") {
+    function saveCache(url, html) {
+        cache.set(url, {
+            html,
+            time: Date.now()
+        });
+
+        while (cache.size > MAX_CACHE) {
+            const firstKey = cache.keys().next().value;
+            cache.delete(firstKey);
+        }
+    }
+
+    function isAllowedLink(link) {
+        if (!link || !link.href) return false;
+
+        if (
+            link.target ||
+            link.hasAttribute("download") ||
+            link.dataset.noSpa === "true"
+        ) {
+            return false;
+        }
+
+        let url;
+
+        try {
+            url = new URL(link.href, location.href);
+        } catch {
+            return false;
+        }
+
+        if (url.origin !== location.origin) return false;
+        if (url.pathname === location.pathname && url.search === location.search) return false;
+
+        if (
+            url.pathname === "/logout" ||
+            url.pathname === "/login" ||
+            url.pathname.startsWith("/static/") ||
+            url.pathname.startsWith("/api/")
+        ) {
             return false;
         }
 
         return true;
     }
 
-    function prefetchLink(link) {
-        if (!link || !canPrefetch()) return;
+    async function fetchPage(url) {
+        const cached = getCached(url);
 
-        const href = link.href;
+        if (cached) return cached;
 
-        if (!href || prefetched.has(href)) return;
-        if (prefetched.size >= MAX_PREFETCH) return;
+        const response = await fetch(url, {
+            method: "GET",
+            credentials: "same-origin",
+            headers: {
+                "X-Kelyanti-Navigation": "1"
+            },
+            cache: "no-store"
+        });
 
-        let url;
+        if (!response.ok) {
+            throw new Error("Page indisponible");
+        }
 
-        try {
-            url = new URL(href, location.href);
-        } catch {
+        if (new URL(response.url).pathname === "/login") {
+            throw new Error("Connexion nécessaire");
+        }
+
+        const html = await response.text();
+
+        if (!html.includes('class="main-content"')) {
+            throw new Error("Page incompatible avec la navigation rapide");
+        }
+
+        saveCache(url, html);
+
+        return html;
+    }
+
+    function stopPageTasks() {
+        if (typeof window.__kelyantiAppPageCleanup === "function") {
+            window.__kelyantiAppPageCleanup();
+        }
+
+        if (typeof window.__kelyantiMinecraftCleanup === "function") {
+            window.__kelyantiMinecraftCleanup();
+        }
+    }
+
+    function updateTheme(parsedDocument) {
+        const newBody = parsedDocument.body;
+
+        if (!newBody) return;
+
+        const values = [
+            "--user-accent",
+            "--background",
+            "--surface"
+        ];
+
+        values.forEach(name => {
+            const value = newBody.style.getPropertyValue(name);
+
+            if (value) {
+                document.body.style.setProperty(name, value);
+            }
+        });
+    }
+
+    function updateNavigation(parsedDocument) {
+        const currentSide = document.querySelector(".side-links");
+        const newSide = parsedDocument.querySelector(".side-links");
+
+        if (currentSide && newSide) {
+            currentSide.innerHTML = newSide.innerHTML;
+        }
+
+        const currentMobile = document.querySelector(".mobile-navigation");
+        const newMobile = parsedDocument.querySelector(".mobile-navigation");
+
+        if (currentMobile && newMobile) {
+            currentMobile.innerHTML = newMobile.innerHTML;
+        }
+    }
+
+    function runPageScripts(container) {
+        const scripts = Array.from(container.querySelectorAll("script"));
+
+        scripts.forEach(oldScript => {
+            const script = document.createElement("script");
+
+            Array.from(oldScript.attributes).forEach(attribute => {
+                script.setAttribute(attribute.name, attribute.value);
+            });
+
+            let code = oldScript.textContent || "";
+
+            if (code.includes("function refreshMinecraft")) {
+                if (window.__kelyantiMinecraftCleanup) {
+                    window.__kelyantiMinecraftCleanup();
+                }
+
+                code = code.replace(
+                    "setInterval(refreshMinecraft, 10000);",
+                    "window.__kelyantiMinecraftTimer = setInterval(refreshMinecraft, 10000);"
+                );
+
+                code += `
+                    window.refreshMinecraft = refreshMinecraft;
+                    window.minecraftAction = minecraftAction;
+
+                    window.__kelyantiMinecraftCleanup = function () {
+                        if (window.__kelyantiMinecraftTimer) {
+                            clearInterval(window.__kelyantiMinecraftTimer);
+                            window.__kelyantiMinecraftTimer = null;
+                        }
+                    };
+                `;
+
+                script.textContent = "(function () {" + code + "}).call(window);";
+            } else if (!oldScript.src) {
+                script.textContent = code;
+            }
+
+            oldScript.replaceWith(script);
+        });
+    }
+
+    async function displayPage(url, options = {}) {
+        const html = await fetchPage(url);
+        const parsed = new DOMParser().parseFromString(html, "text/html");
+
+        const newMain = parsed.querySelector(".main-content");
+        const currentMain = document.querySelector(".main-content");
+
+        if (!newMain || !currentMain) {
+            location.href = url;
             return;
         }
 
-        if (url.origin !== location.origin) return;
-        if (url.pathname === location.pathname) return;
-        if (url.pathname === "/logout") return;
+        stopPageTasks();
 
-        prefetched.add(href);
+        currentMain.replaceWith(newMain);
 
-        const hint = document.createElement("link");
-        hint.rel = "prefetch";
-        hint.as = "document";
-        hint.href = url.href;
+        updateNavigation(parsed);
+        updateTheme(parsed);
 
-        document.head.appendChild(hint);
+        if (parsed.title) {
+            document.title = parsed.title;
+        }
+
+        runPageScripts(newMain);
+
+        if (!options.popstate) {
+            history.pushState({ kelyanti: true }, "", url);
+        }
+
+        if (options.scroll !== false) {
+            window.scrollTo({ top: 0, behavior: "instant" });
+        }
+
+        document.dispatchEvent(
+            new CustomEvent("kelyanti:page-loaded")
+        );
     }
 
-    function findLink(event) {
+    async function navigate(url, options = {}) {
+        if (navigationBusy) return;
+
+        navigationBusy = true;
+
+        try {
+            await displayPage(url, options);
+        } catch (error) {
+            console.warn("Navigation rapide indisponible :", error);
+            location.href = url;
+        } finally {
+            navigationBusy = false;
+        }
+    }
+
+    function preloadNavigation() {
+        const links = document.querySelectorAll(
+            ".side-links a[href], .mobile-navigation a[href]"
+        );
+
+        const urls = [];
+
+        links.forEach(link => {
+            if (!isAllowedLink(link)) return;
+
+            const url = new URL(link.href, location.href).href;
+
+            if (!urls.includes(url)) {
+                urls.push(url);
+            }
+        });
+
+        let index = 0;
+        let running = 0;
+
+        function next() {
+            while (running < 2 && index < urls.length) {
+                const url = urls[index++];
+
+                running++;
+
+                fetchPage(url)
+                    .catch(() => {})
+                    .finally(() => {
+                        running--;
+                        next();
+                    });
+            }
+        }
+
+        next();
+    }
+
+    document.addEventListener("click", event => {
+        if (
+            event.defaultPrevented ||
+            event.button !== 0 ||
+            event.ctrlKey ||
+            event.metaKey ||
+            event.shiftKey ||
+            event.altKey
+        ) {
+            return;
+        }
+
         const target = event.target;
 
-        if (!(target instanceof Element)) return null;
+        if (!(target instanceof Element)) return;
 
-        return target.closest("a[href]");
-    }
+        const link = target.closest("a[href]");
 
-    navigation.addEventListener("pointerover", event => {
-        const link = findLink(event);
+        if (!link || !isAllowedLink(link)) return;
 
-        if (link) {
-            prefetchLink(link);
-        }
-    }, { passive: true });
+        if (!link.closest(".app-layout")) return;
 
-    navigation.addEventListener("focusin", event => {
-        const link = findLink(event);
+        event.preventDefault();
 
-        if (link) {
-            prefetchLink(link);
-        }
+        navigate(link.href);
     });
 
-    navigation.addEventListener("pointerdown", event => {
-        const link = findLink(event);
-
-        if (!link) return;
-
-        navigation.querySelectorAll("a.tap-active").forEach(item => {
-            item.classList.remove("tap-active");
+    window.addEventListener("popstate", () => {
+        navigate(location.href, {
+            popstate: true
         });
+    });
 
-        link.classList.add("tap-active");
-    }, { passive: true });
+    document.addEventListener("DOMContentLoaded", () => {
+        preloadNavigation();
+    });
 
-    function removeTapEffect() {
-        navigation.querySelectorAll("a.tap-active").forEach(link => {
-            link.classList.remove("tap-active");
-        });
-    }
-
-    navigation.addEventListener("pointerup", removeTapEffect, { passive: true });
-    navigation.addEventListener("pointercancel", removeTapEffect, { passive: true });
-    window.addEventListener("pagehide", removeTapEffect);
+    document.addEventListener("kelyanti:page-loaded", () => {
+        preloadNavigation();
+    });
 })();

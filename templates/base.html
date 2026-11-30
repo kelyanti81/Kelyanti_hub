@@ -48,7 +48,6 @@
 
             <div class="user-details">
                 <strong>{{ display_name }}</strong>
-
                 <small>
                     {% if is_admin %}
                         Administrateur
@@ -58,7 +57,6 @@
                         Membre
                     {% endif %}
                 </small>
-
                 <small>Modifier mon profil</small>
             </div>
         </a>
@@ -79,16 +77,22 @@
                     {% elif item.key == 'settings' %}⚙
                     {% else %}◎{% endif %}
                 </span>
-
                 <span>{{ item.label }}</span>
             </a>
             {% endfor %}
+
+            <a
+                href="{{ url_for('my_navigation') }}"
+                class="{% if request.endpoint == 'my_navigation' %}active{% endif %}"
+            >
+                <span class="nav-symbol">✦</span>
+                <span>Mes onglets</span>
+            </a>
 
         </nav>
 
         <form action="{{ url_for('logout') }}" method="POST" class="logout-form">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-
             <button type="submit" class="logout-button">
                 <span>↪</span> Déconnexion
             </button>
@@ -139,10 +143,17 @@
                 {% elif item.key == 'settings' %}⚙
                 {% else %}◎{% endif %}
             </span>
-
             <span>{{ item.label }}</span>
         </a>
         {% endfor %}
+
+        <a
+            href="{{ url_for('my_navigation') }}"
+            class="{% if request.endpoint == 'my_navigation' %}active{% endif %}"
+        >
+            <span class="nav-symbol">✦</span>
+            <span>Mes onglets</span>
+        </a>
 
     </nav>
 

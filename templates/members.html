@@ -23,10 +23,7 @@
 <div class="panel">
     <h2>➕ Créer un membre</h2>
 
-    <form method="POST"
-          action="{{ url_for('create_member') }}"
-          class="form-stack">
-
+    <form method="POST" action="{{ url_for('create_member') }}" class="form-stack">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
         <label>Identifiant de connexion</label>
@@ -55,8 +52,7 @@
     <article class="member-card">
 
         <div class="member-info">
-            <div class="member-avatar"
-                 style="--member-color:{{ member.theme_color }}">
+            <div class="member-avatar" style="--member-color:{{ member.theme_color }}">
                 <img
                     class="member-avatar-photo"
                     src="{{ url_for('profile_photos.member_photo', member_id=member.id) }}"
@@ -78,12 +74,18 @@
                 </span>
 
                 <small>
-                    Grade :
-                    {% if member.grade == 'moderator' %}
-                        Modérateur
+                    Dernière connexion :
+                    {% set last_login = last_login_by_username.get(member.username) %}
+                    {% if last_login %}
+                        {{ last_login.strftime('%d/%m/%Y à %H:%M') }}
                     {% else %}
-                        Membre
+                        Aucune connexion enregistrée
                     {% endif %}
+                </small>
+
+                <small>
+                    Grade :
+                    {% if member.grade == 'moderator' %}Modérateur{% else %}Membre{% endif %}
                 </small>
 
                 <small>Couleur : {{ member.theme_color }}</small>
@@ -98,36 +100,32 @@
             </a>
 
             <a class="btn-secondary"
-               href="{{ url_for('edit_member_profile', member_id=member.id) }}">
-                ⚙️ Modifier le profil
+               href="{{ url_for('member_minecraft_permissions', member_id=member.id) }}">
+                🎮 Droits des sous-onglets Minecraft
             </a>
 
-            <a class="btn-primary"
+            <a class="btn-secondary"
                href="{{ url_for('member_permissions', member_id=member.id) }}">
                 🔐 Autorisations des onglets
+            </a>
+
+            <a class="btn-secondary"
+               href="{{ url_for('edit_member_profile', member_id=member.id) }}">
+                ⚙️ Modifier le profil
             </a>
 
             <form method="POST"
                   action="{{ url_for('change_grade', member_id=member.id) }}"
                   class="form-inline">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-
                 <select name="grade">
-                    <option value="member"
-                        {% if member.grade == 'member' %}selected{% endif %}>
-                        Membre
-                    </option>
-                    <option value="moderator"
-                        {% if member.grade == 'moderator' %}selected{% endif %}>
-                        Modérateur
-                    </option>
+                    <option value="member" {% if member.grade == 'member' %}selected{% endif %}>Membre</option>
+                    <option value="moderator" {% if member.grade == 'moderator' %}selected{% endif %}>Modérateur</option>
                 </select>
-
                 <button class="btn-secondary">Changer le grade</button>
             </form>
 
-            <form method="POST"
-                  action="{{ url_for('toggle_member', member_id=member.id) }}">
+            <form method="POST" action="{{ url_for('toggle_member', member_id=member.id) }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <button class="btn-secondary" type="submit">
                     {% if member.active %}Désactiver{% else %}Activer{% endif %}
@@ -138,11 +136,8 @@
                   action="{{ url_for('reset_member_password', member_id=member.id) }}"
                   class="form-inline">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <input name="password"
-                       type="password"
-                       minlength="8"
-                       placeholder="Nouveau mot de passe"
-                       required>
+                <input name="password" type="password" minlength="8"
+                       placeholder="Nouveau mot de passe" required>
                 <button class="btn-secondary">Changer le mot de passe</button>
             </form>
 
@@ -150,9 +145,7 @@
                   action="{{ url_for('delete_member', member_id=member.id) }}"
                   data-confirm="Supprimer définitivement ce membre ?">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button class="btn-danger" type="submit">
-                    Supprimer le membre
-                </button>
+                <button class="btn-danger" type="submit">Supprimer le membre</button>
             </form>
 
         </div>

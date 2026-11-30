@@ -1,0 +1,208 @@
+
+{% extends "base.html" %}
+
+{% block title %}Activité de {{ member.username }} | Kelyanti Hub{% endblock %}
+
+{% block content %}
+
+<style>
+.activity-page {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.activity-header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+}
+
+.activity-avatar {
+    width: 58px;
+    height: 58px;
+    border-radius: 18px;
+    display: grid;
+    place-items: center;
+    font-size: 27px;
+    background: color-mix(in srgb, var(--accent) 25%, var(--surface));
+    border: 1px solid var(--border);
+}
+
+.activity-summary {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.activity-stat {
+    padding: 18px;
+    border-radius: 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+}
+
+.activity-stat strong {
+    display: block;
+    font-size: 25px;
+    margin-top: 5px;
+}
+
+.activity-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.activity-item {
+    display: flex;
+    gap: 13px;
+    align-items: flex-start;
+    padding: 15px;
+    border-radius: 15px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+}
+
+.activity-icon {
+    width: 42px;
+    height: 42px;
+    flex: 0 0 42px;
+    display: grid;
+    place-items: center;
+    border-radius: 13px;
+    font-size: 21px;
+    background: color-mix(in srgb, var(--accent) 17%, transparent);
+}
+
+.activity-content {
+    min-width: 0;
+    flex: 1;
+}
+
+.activity-content strong {
+    display: block;
+    margin-bottom: 5px;
+}
+
+.activity-content p {
+    margin: 0 0 5px;
+    color: var(--muted);
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+
+.activity-content time {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.activity-empty {
+    padding: 35px 15px;
+    text-align: center;
+    color: var(--muted);
+}
+
+.activity-back {
+    display: inline-flex;
+    width: fit-content;
+    padding: 10px 15px;
+    border-radius: 11px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+}
+
+@media(max-width: 500px) {
+    .activity-summary {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .activity-item {
+        padding: 12px;
+    }
+}
+</style>
+
+<div class="activity-page">
+
+    <a class="activity-back" href="{{ url_for('members') }}">
+        ← Retour à la gestion des membres
+    </a>
+
+    <section class="page-heading">
+        <span class="eyebrow">ADMINISTRATION · SUIVI</span>
+        <div class="activity-header">
+            <div class="activity-avatar">👤</div>
+            <div>
+                <h1>{{ member.display_name or member.username }}</h1>
+                <p>Activité de {{ member.username }}</p>
+            </div>
+        </div>
+    </section>
+
+    <div class="activity-summary">
+        <div class="activity-stat">
+            <span class="muted">Événements enregistrés</span>
+            <strong>{{ total }}</strong>
+        </div>
+
+        <div class="activity-stat">
+            <span class="muted">Événements affichés</span>
+            <strong>{{ events|length }}</strong>
+        </div>
+    </div>
+
+    <div class="panel">
+        <h2>📋 Historique des activités</h2>
+        <p class="field-help">
+            Les 300 événements les plus récents sont affichés.
+            Les visites et les actions prises en charge par le site sont enregistrées.
+        </p>
+
+        <div class="activity-list">
+            {% for event in events %}
+            <article class="activity-item">
+
+                <div class="activity-icon">
+                    {% if event.event_type == 'Visite' %}
+                        {% if event.page == 'Minecraft' %}🎮
+                        {% elif event.page == 'Mes fichiers' %}📁
+                        {% elif event.page == 'Paramètres' %}⚙️
+                        {% elif event.page == 'Mon compte' %}👤
+                        {% elif event.page == 'Accueil' %}🏠
+                        {% else %}📄{% endif %}
+                    {% else %}
+                        🛠️
+                    {% endif %}
+                </div>
+
+                <div class="activity-content">
+                    <strong>
+                        {{ event.event_type }} :
+                        {{ event.page }}
+                    </strong>
+
+                    {% if event.details %}
+                    <p>{{ event.details }}</p>
+                    {% endif %}
+
+                    <time>
+                        {{ event.created_at.strftime('%d/%m/%Y à %H:%M:%S') }}
+                    </time>
+                </div>
+
+            </article>
+            {% else %}
+            <div class="activity-empty">
+                <div style="font-size:38px">🕘</div>
+                <strong>Aucune activité enregistrée</strong>
+                <p>Les prochaines visites apparaîtront ici.</p>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+</div>
+
+{% endblock %}

@@ -1,0 +1,58 @@
+
+{% extends "base.html" %}
+
+{% block title %}Mes onglets | Kelyanti Hub{% endblock %}
+
+{% block content %}
+<section class="page-heading">
+    <span class="eyebrow">PERSONNALISATION</span>
+    <h1>Mes onglets</h1>
+    <p>Choisis les onglets que tu souhaites afficher et leur ordre.</p>
+</section>
+
+<div class="panel">
+    <form method="POST" class="form-stack">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        {% for item in items %}
+        <div class="nav-edit-row"
+             style="display:flex;align-items:center;gap:15px;flex-wrap:wrap;padding:13px 0;border-bottom:1px solid var(--border);">
+
+            <label style="display:flex;align-items:center;gap:10px;flex:1;">
+                <input
+                    type="checkbox"
+                    name="visible_{{ item.key }}"
+                    {% if item.visible %}checked{% endif %}
+                    {% if not item.globally_visible %}disabled{% endif %}
+                >
+                <strong>{{ item.label }}</strong>
+            </label>
+
+            <label style="min-width:120px;">
+                Position
+                <select name="order_{{ item.key }}">
+                    {% for number in range(1, items|length + 1) %}
+                    <option value="{{ number }}"
+                        {% if item.order == number %}selected{% endif %}>
+                        {{ number }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </label>
+
+            {% if not item.globally_visible %}
+            <small class="field-help">Désactivé par l'administrateur</small>
+            {% endif %}
+        </div>
+        {% endfor %}
+
+        <button class="btn-primary" type="submit">
+            Enregistrer mes onglets
+        </button>
+    </form>
+</div>
+
+<a class="btn-secondary" href="{{ url_for('dashboard') }}">
+    ← Retour à l'accueil
+</a>
+{% endblock %}

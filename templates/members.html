@@ -6,11 +6,11 @@
 <section class="page-heading">
     <span class="eyebrow">ADMINISTRATION</span>
     <h1>Gestion des membres</h1>
-    <p>Gère les comptes, les profils et les autorisations.</p>
+    <p>Gère les comptes, les profils, les autorisations et l'activité.</p>
 </section>
 
 <div class="panel">
-    <h2>Membres actuellement en ligne</h2>
+    <h2>🟢 Membres actuellement en ligne</h2>
     <div id="online-members" class="online-list">
         <p>Chargement de la présence…</p>
     </div>
@@ -21,7 +21,7 @@
 </div>
 
 <div class="panel">
-    <h2>Créer un membre</h2>
+    <h2>➕ Créer un membre</h2>
 
     <form method="POST"
           action="{{ url_for('create_member') }}"
@@ -46,7 +46,7 @@
 </div>
 
 <div class="page-heading compact-heading">
-    <h2>Membres enregistrés</h2>
+    <h2>👥 Membres enregistrés</h2>
     <p>{{ members|length }} compte(s)</p>
 </div>
 
@@ -70,7 +70,7 @@
                 <small>Identifiant : {{ member.username }}</small>
 
                 <span class="status {% if member.active %}online{% else %}offline{% endif %}">
-                    {% if member.active %}Compte activé{% else %}Compte désactivé{% endif %}
+                    {% if member.active %}● Compte activé{% else %}● Compte désactivé{% endif %}
                 </span>
 
                 <span class="status {% if member.online %}online{% else %}offline{% endif %}">
@@ -92,9 +92,14 @@
 
         <div class="member-actions">
 
+            <a class="btn-primary"
+               href="{{ url_for('member_activity', member_id=member.id) }}">
+                📊 Voir l'activité
+            </a>
+
             <a class="btn-secondary"
                href="{{ url_for('edit_member_profile', member_id=member.id) }}">
-                ⚙ Modifier le profil
+                ⚙️ Modifier le profil
             </a>
 
             <a class="btn-primary"

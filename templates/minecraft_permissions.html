@@ -1,0 +1,51 @@
+
+{% extends "base.html" %}
+
+{% block title %}Droits Minecraft | Kelyanti Hub{% endblock %}
+
+{% block content %}
+<section class="page-heading">
+    <span class="eyebrow">ADMINISTRATION</span>
+    <h1>🔐 Droits Minecraft</h1>
+    <p>
+        Choisis les sous-onglets accessibles à
+        <strong>{{ member.display_name or member.username }}</strong>.
+    </p>
+</section>
+
+<div class="panel">
+    <form method="POST" class="form-stack">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <h2>Sous-onglets autorisés</h2>
+
+        {% for key, label in minecraft_tabs.items() %}
+        <label style="display:flex;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid var(--border);">
+            <input
+                type="checkbox"
+                name="mc_{{ key }}"
+                {% if permissions[key] %}checked{% endif %}
+            >
+            <span>
+                <strong>{{ label }}</strong>
+                <small style="display:block;opacity:.7">
+                    {% if permissions[key] %}
+                    Accès autorisé
+                    {% else %}
+                    Accès désactivé
+                    {% endif %}
+                </small>
+            </span>
+        </label>
+        {% endfor %}
+
+        <button class="btn-primary" type="submit">
+            Enregistrer les droits
+        </button>
+
+        <a class="btn-secondary" href="{{ url_for('members') }}">
+            Retour aux membres
+        </a>
+    </form>
+</div>
+{% endblock %}

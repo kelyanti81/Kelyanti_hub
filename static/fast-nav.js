@@ -2,9 +2,11 @@
 (() => {
     "use strict";
 
-    const CACHE_DURATION = 60000;
-    const MAX_CACHE = 12;
+    const CACHE_DURATION = 20000;
+    const MAX_CACHE = 8;
+
     const cache = new Map();
+    const pendingRequests = new Map();
 
     let navigationBusy = false;
 
@@ -18,18 +20,24 @@
             return null;
         }
 
+        // L'accès récent remet la page en fin de cache.
+        cache.delete(url);
+        cache.set(url, item);
+
         return item.html;
     }
 
     function saveCache(url, html) {
+        cache.delete(url);
+
         cache.set(url, {
             html,
             time: Date.now()
         });
 
         while (cache.size > MAX_CACHE) {
-            const firstKey = cache.keys().next().value;
-            cache.delete(firstKey);
+            const oldest = cache.keys().next().value;
+            cache.delete(oldest);
         }
     }
 
@@ -53,7 +61,13 @@
         }
 
         if (url.origin !== location.origin) return false;
-        if (url.pathname === location.pathname && url.search === location.search) return false;
+
+        if (
+            url.pathname === location.pathname &&
+            url.search === location.search
+        ) {
+            return false;
+        }
 
         if (
             url.pathname === "/logout" ||
@@ -70,34 +84,51 @@
     async function fetchPage(url) {
         const cached = getCached(url);
 
-        if (cached) return cached;
-
-        const response = await fetch(url, {
-            method: "GET",
-            credentials: "same-origin",
-            headers: {
-                "X-Kelyanti-Navigation": "1"
-            },
-            cache: "no-store"
-        });
-
-        if (!response.ok) {
-            throw new Error("Page indisponible");
+        if (cached !== null) {
+            return cached;
         }
 
-        if (new URL(response.url).pathname === "/login") {
-            throw new Error("Connexion nécessaire");
+        // Évite plusieurs téléchargements de la même page.
+        if (pendingRequests.has(url)) {
+            return pendingRequests.get(url);
         }
 
-        const html = await response.text();
+        const request = (async () => {
+            const response = await fetch(url, {
+                method: "GET",
+                credentials: "same-origin",
+                headers: {
+                    "X-Kelyanti-Navigation": "1"
+                },
+                cache: "no-store"
+            });
 
-        if (!html.includes('class="main-content"')) {
-            throw new Error("Page incompatible avec la navigation rapide");
+            if (!response.ok) {
+                throw new Error("Page indisponible");
+            }
+
+            if (new URL(response.url).pathname === "/login") {
+                throw new Error("Connexion nécessaire");
+            }
+
+            const html = await response.text();
+
+            if (!html.includes('class="main-content"')) {
+                throw new Error("Page incompatible avec la navigation rapide");
+            }
+
+            saveCache(url, html);
+
+            return html;
+        })();
+
+        pendingRequests.set(url, request);
+
+        try {
+            return await request;
+        } finally {
+            pendingRequests.delete(url);
         }
-
-        saveCache(url, html);
-
-        return html;
     }
 
     function stopPageTasks() {
@@ -115,13 +146,11 @@
 
         if (!newBody) return;
 
-        const values = [
+        [
             "--user-accent",
             "--background",
             "--surface"
-        ];
-
-        values.forEach(name => {
+        ].forEach(name => {
             const value = newBody.style.getPropertyValue(name);
 
             if (value) {
@@ -180,7 +209,9 @@
                     };
                 `;
 
-                script.textContent = "(function () {" + code + "}).call(window);";
+                script.textContent =
+                    "(function () {" + code + "}).call(window);";
+
             } else if (!oldScript.src) {
                 script.textContent = code;
             }
@@ -219,7 +250,10 @@
         }
 
         if (options.scroll !== false) {
-            window.scrollTo({ top: 0, behavior: "instant" });
+            window.scrollTo({
+                top: 0,
+                behavior: "instant"
+            });
         }
 
         document.dispatchEvent(
@@ -242,43 +276,51 @@
         }
     }
 
-    function preloadNavigation() {
-        const links = document.querySelectorAll(
-            ".side-links a[href], .mobile-navigation a[href]"
-        );
+    // Précharge uniquement la page vers laquelle la personne
+    // semble vouloir aller, au lieu de télécharger tout le menu.
+    function prefetchLink(link) {
+        if (!isAllowedLink(link)) return;
 
-        const urls = [];
+        const url = new URL(link.href, location.href).href;
 
-        links.forEach(link => {
-            if (!isAllowedLink(link)) return;
-
-            const url = new URL(link.href, location.href).href;
-
-            if (!urls.includes(url)) {
-                urls.push(url);
-            }
-        });
-
-        let index = 0;
-        let running = 0;
-
-        function next() {
-            while (running < 2 && index < urls.length) {
-                const url = urls[index++];
-
-                running++;
-
-                fetchPage(url)
-                    .catch(() => {})
-                    .finally(() => {
-                        running--;
-                        next();
-                    });
-            }
-        }
-
-        next();
+        fetchPage(url).catch(() => {});
     }
+
+    document.addEventListener("pointerover", event => {
+        const target = event.target;
+
+        if (!(target instanceof Element)) return;
+
+        const link = target.closest("a[href]");
+
+        if (link && link.closest(".app-layout")) {
+            prefetchLink(link);
+        }
+    }, { passive: true });
+
+    document.addEventListener("focusin", event => {
+        const target = event.target;
+
+        if (!(target instanceof Element)) return;
+
+        const link = target.closest("a[href]");
+
+        if (link && link.closest(".app-layout")) {
+            prefetchLink(link);
+        }
+    });
+
+    document.addEventListener("touchstart", event => {
+        const target = event.target;
+
+        if (!(target instanceof Element)) return;
+
+        const link = target.closest("a[href]");
+
+        if (link && link.closest(".app-layout")) {
+            prefetchLink(link);
+        }
+    }, { passive: true });
 
     document.addEventListener("click", event => {
         if (
@@ -299,7 +341,6 @@
         const link = target.closest("a[href]");
 
         if (!link || !isAllowedLink(link)) return;
-
         if (!link.closest(".app-layout")) return;
 
         event.preventDefault();
@@ -311,13 +352,5 @@
         navigate(location.href, {
             popstate: true
         });
-    });
-
-    document.addEventListener("DOMContentLoaded", () => {
-        preloadNavigation();
-    });
-
-    document.addEventListener("kelyanti:page-loaded", () => {
-        preloadNavigation();
     });
 })();
